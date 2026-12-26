@@ -148,6 +148,7 @@
         $(document).off('click', '.confirm-clear');
         $(document).off('click', '.confirm-delete-file');
         $(document).off('click', '.add-random');
+        $(document).off('click', '.random-step');
 
         // Clear queue confirmation
         $(document).on('click', '.confirm-clear', function(e) {
@@ -171,6 +172,13 @@
             if (window.confirm(msg)) {
                 window.postNavigate(this.href);
             }
+        });
+
+        // Fork addition: plus and minus next to the number of random songs
+        $(document).on('click', '.random-step', function() {
+            const $amount = $('#randomNumberInput');
+            const next = (parseInt($amount.val(), 10) || 0) + Number(this.dataset.step);
+            $amount.val(Math.min(99, Math.max(1, next)));
         });
 
         // Add random songs to queue

@@ -65,6 +65,7 @@ def make_route_app(blueprint, linked_endpoints):
         is_admin=lambda: False,
         is_host=lambda: False,
         song_request_count=lambda: 0,
+        guests_may_search=lambda: True,
         has_active_session=lambda: False,
         active_session_name=lambda: "",
     )

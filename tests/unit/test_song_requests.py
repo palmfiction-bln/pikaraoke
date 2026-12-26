@@ -180,3 +180,23 @@ def test_the_search_page_of_a_host(client, role):
     rows, body = _results(client)
     assert "Save for later" in rows and "Ask the host" not in rows
     assert 'id="direct-download-url"' in body
+
+
+def test_a_host_switches_the_search_off_for_guests(client, role, store, tmp_path):
+    role["host"] = True
+    assert client.post("/requests/guests", data={"open": "0"}).status_code == 302
+    assert not SongRequests(tmp_path / "data" / "requests.json").is_open()
+    assert client.get("/search").status_code == 200
+
+    role["host"] = False
+    assert client.get("/search").status_code == 302
+    assert client.get("/preview?url=x").status_code == 403
+    body = {"song_url": youtube_url(A), "song_added_by": "Kim", "song_title": "Song A"}
+    assert client.post("/download", json=body).get_json()["status"] == "closed"
+    assert store.count() == 0
+    assert client.post("/requests/guests", data={"open": "1"}).status_code == 403
+
+    role["host"] = True
+    client.post("/requests/guests", data={"open": "1"})
+    role["host"] = False
+    assert client.get("/search").status_code == 200

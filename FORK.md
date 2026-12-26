@@ -41,13 +41,17 @@ a **Charts** tab, a **host password**, **marking videos** and **song requests**.
   has sent it; the sync writes the blocked videos to `blocked.json` next to it
   (`PIKARAOKE_BLOCKED_FILE`).
 
-- **Song requests**: guests still search YouTube on Add New, but a found song goes to
+- **Song requests**: "Add New" sits in the menu, not in the bar, so guests look at the
+  charts and songs first, and a host can switch it off for guests on the requests page.
+  Guests search YouTube there, but a found song goes to
   a host first ("Ask the host"); pasting a link is for hosts. Hosts see a banner
   on every page and approve (download and queue under the guest's name) or reject. A
   rejected video is remembered on this machine and cannot be asked for again until a
   host allows it. Kept in `~/.local/share/karaoke-sync/song-requests.json`
-  (`PIKARAOKE_REQUESTS_FILE`). Hosts download directly. Without an admin password
+  (`PIKARAOKE_REQUESTS_FILE`), with the switch. Hosts download directly. Without an admin password
   everyone is an admin and nothing waits.
+
+- **Menu**: no link to the rankings; the play history stays.
 
 - **Hosts and favorites**: hosts can open the list of every member and queue from it
   (Favorites, "Everyone's lists"), and draw random songs from a list on the queue page.
