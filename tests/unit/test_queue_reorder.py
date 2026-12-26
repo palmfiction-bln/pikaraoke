@@ -46,7 +46,7 @@ class TestQueueReorderSocketUpdates:
         events.on("now_playing_update", mock_karaoke.update_now_playing_socket)
         return mock_karaoke
 
-    @patch("pikaraoke.routes.queue.is_admin", return_value=True)
+    @patch("pikaraoke.routes.queue.is_host", return_value=True)
     @patch("pikaraoke.routes.queue.get_karaoke_instance")
     @patch("pikaraoke.routes.queue.broadcast_event")
     @patch("pikaraoke.routes.queue._", side_effect=lambda x: x)
@@ -67,7 +67,7 @@ class TestQueueReorderSocketUpdates:
         assert json.loads(response.data)["success"] is True
         queue_with_events.update_now_playing_socket.assert_called_once()
 
-    @patch("pikaraoke.routes.queue.is_admin", return_value=True)
+    @patch("pikaraoke.routes.queue.is_host", return_value=True)
     @patch("pikaraoke.routes.queue.get_karaoke_instance")
     @patch("pikaraoke.routes.queue.broadcast_event")
     @patch("pikaraoke.routes.queue._", side_effect=lambda x: x)
@@ -88,7 +88,7 @@ class TestQueueReorderSocketUpdates:
         assert response.status_code == 302
         queue_with_events.update_now_playing_socket.assert_called_once()
 
-    @patch("pikaraoke.routes.queue.is_admin", return_value=True)
+    @patch("pikaraoke.routes.queue.is_host", return_value=True)
     @patch("pikaraoke.routes.queue.get_karaoke_instance")
     @patch("pikaraoke.routes.queue.broadcast_event")
     @patch("pikaraoke.routes.queue._", side_effect=lambda x: x)

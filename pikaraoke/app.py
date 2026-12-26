@@ -25,7 +25,7 @@ from pikaraoke.constants import LANGUAGES
 from pikaraoke.lib.admin_auth import AdminAuth
 from pikaraoke.lib.args import parse_pikaraoke_args
 from pikaraoke.lib.browser import Browser
-from pikaraoke.lib.current_app import get_karaoke_instance, is_admin
+from pikaraoke.lib.current_app import get_karaoke_instance, is_admin, is_host
 from pikaraoke.lib.ffmpeg import is_ffmpeg_installed
 from pikaraoke.lib.file_resolver import delete_tmp_dir
 from pikaraoke.lib.get_platform import get_platform, has_js_runtime, is_windows
@@ -35,6 +35,7 @@ from pikaraoke.lib.youtube_dl import upgrade_youtubedl
 from pikaraoke.routes.admin import admin_bp
 from pikaraoke.routes.background_music import background_music_bp
 from pikaraoke.routes.batch_song_renamer import batch_song_renamer_bp
+from pikaraoke.routes.charts import charts_bp
 from pikaraoke.routes.controller import controller_bp
 from pikaraoke.routes.favorites import favorites_bp
 from pikaraoke.routes.files import files_bp
@@ -86,6 +87,7 @@ app.wsgi_app = BasePathMiddleware(app.wsgi_app, args.base_path)
 # because it does not exist yet at import time.
 app.jinja_env.globals.update(
     is_admin=is_admin,
+    is_host=is_host,
     active_session_name=lambda: get_karaoke_instance().play_history.get_current_session_name(),
     has_active_session=lambda: get_karaoke_instance().play_history.has_active_session(),
 )
@@ -129,6 +131,7 @@ _internal_blueprints = [
     batch_song_renamer_bp,
     sessions_bp,
     favorites_bp,
+    charts_bp,
 ]
 
 for bp in _api_blueprints:

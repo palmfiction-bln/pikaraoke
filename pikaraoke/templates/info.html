@@ -329,8 +329,20 @@
 		<div class="card">
 			<div class="card-content">
 				<div class="content">
+					{% if host %}
+					{# MSG: Tells a device logged in with the host password what it may do. #}
+					<p>{% trans %}You are logged in as host: queue, player controls and sessions.{% endtrans %}</p>
+					<form action="{{ url_for('admin.logout') }}" method="post" class="mb-4">
+						<button class="button is-primary">{% trans %}Log out{% endtrans %}</button>
+					</form>
+					{% endif %}
+					{% if host_password_set %}
+					{# MSG: Title of the login form when a host password exists too. #}
+					<p>{% trans %}Enter the host or administrator password{% endtrans %}</p>
+					{% else %}
 					{# MSG: Title fo the form to enter the administrator password. #}
 					<p>{% trans %}Enter the administrator password{% endtrans %}</p>
+					{% endif %}
 					<form action="{{ url_for('admin.auth') }}" method="post">
 						<input type="hidden" name="next" value="{{ request.path }}" />
 						<div class="field has-addons mb-2">
@@ -888,6 +900,36 @@
 				</div>
 			</div>
 		</div>
+
+		{% if admin_password_set %}
+		{# MSG: Title of the section to set the host password. #}
+		<h2>{% trans %}Host{% endtrans %}</h2>
+
+		<div class="card">
+			<div class="card-content">
+				<div class="content">
+					{# MSG: Explains what the host password is for. #}
+					<p>{% trans %}A second password for whoever leads the evening: queue, player controls and sessions, but no settings, deleting or shutdown.{% endtrans %}</p>
+					<form action="{{ url_for('admin.set_host_password') }}" method="post">
+						<div class="field has-addons mb-2">
+							<div class="control" style="width: 100%; max-width: 350px">
+								<input type="password" name="host_password" class="input" autocomplete="new-password" required />
+							</div>
+							<div class="control">
+								<button class="button is-rounded is-primary">{% trans %}Save password{% endtrans %}</button>
+							</div>
+						</div>
+					</form>
+					{% if host_password_set %}
+					<form action="{{ url_for('admin.set_host_password') }}" method="post">
+						<input type="hidden" name="host_password" value="" />
+						<button class="button is-danger is-outlined">{% trans %}Clear password{% endtrans %}</button>
+					</form>
+					{% endif %}
+				</div>
+			</div>
+		</div>
+		{% endif %}
 
 		{# MSG: Title of the section on shutting down / turning off the machine running Pikaraoke. #}
 		<h2>{% trans %}Shutdown{% endtrans %}</h2>

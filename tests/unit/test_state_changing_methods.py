@@ -29,6 +29,7 @@ STATE_CHANGING_ENDPOINTS = {
     "admin.expand_fs",
     "admin.logout",
     "admin.set_admin_password",
+    "admin.set_host_password",
     "preferences.change_preferences",
     "preferences.clear_preferences",
     "files.delete_file",

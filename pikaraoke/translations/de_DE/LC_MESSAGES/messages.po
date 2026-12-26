@@ -2346,3 +2346,43 @@ msgstr "Deine Liste ist leer. Füge Lieder auf der Karaoke-Website hinzu."
 
 msgid "Hide my list on this phone"
 msgstr "Meine Liste auf diesem Handy ausblenden"
+
+# Fork addition (charts and host password).
+msgid "Charts"
+msgstr "Charts"
+
+msgid "All charts"
+msgstr "Alle Charts"
+
+msgid "No song of this chart is on this machine yet."
+msgstr "Von dieser Liste ist noch kein Lied auf diesem Gerät."
+
+msgid "There are no charts on this machine yet. They arrive with the next sync."
+msgstr "Auf diesem Gerät sind noch keine Charts. Sie kommen mit dem nächsten Abgleich."
+
+msgid "Host mode granted!"
+msgstr "Host-Modus aktiviert!"
+
+msgid "You don't have permission to change the host password"
+msgstr "Du darfst das Host-Passwort nicht ändern"
+
+msgid "The host password must differ from the admin password."
+msgstr "Das Host-Passwort muss anders sein als das Admin-Passwort."
+
+msgid "Host password set. Hosts will need to log in again."
+msgstr "Host-Passwort gesetzt. Hosts müssen sich neu anmelden."
+
+msgid "Host password cleared."
+msgstr "Host-Passwort entfernt."
+
+msgid "You are logged in as host: queue, player controls and sessions."
+msgstr "Du bist als Host angemeldet: Warteschlange, Wiedergabe und Sitzungen."
+
+msgid "Enter the host or administrator password"
+msgstr "Host- oder Admin-Passwort eingeben"
+
+msgid "Host"
+msgstr "Host"
+
+msgid "A second password for whoever leads the evening: queue, player controls and sessions, but no settings, deleting or shutdown."
+msgstr "Ein zweites Passwort für die Person, die durch den Abend führt: Warteschlange, Wiedergabe und Sitzungen, aber keine Einstellungen, kein Löschen und kein Herunterfahren."

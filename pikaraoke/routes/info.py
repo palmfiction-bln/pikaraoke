@@ -13,6 +13,7 @@ from pikaraoke.lib.current_app import (
     get_karaoke_instance,
     get_site_name,
     is_admin,
+    is_host,
 )
 from pikaraoke.lib.get_platform import get_platform, is_linux, is_running_in_docker
 
@@ -44,6 +45,8 @@ def info():
         url=url,
         admin=is_admin(),
         admin_password_set=get_admin_auth().is_password_set(),
+        host=is_host(),
+        host_password_set=get_admin_auth().is_host_password_set(),
         platform=k.platform,
         os_version=k.os_version,
         ffmpeg_version=k.ffmpeg_version,

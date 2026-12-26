@@ -353,6 +353,9 @@
   .navbar-link > i::before {
     margin-right: 0;
   }
+  .nav-emoji {
+    font-style: normal;
+  }
   .base-notification {
     position: fixed;
     width: 500px;
@@ -462,6 +465,12 @@
           {# MSG: Navigation link for the page used to get new songs into the library. #}
           <span>{% trans %}Add New{% endtrans %}</span>
         </a>
+        <a id="charts" class="navbar-item" href="{{ url_for('charts.charts') }}"
+          aria-label="{% trans %}Charts{% endtrans %}">
+          <i class="icon nav-emoji" aria-hidden="true">🏆</i>
+          {# MSG: Navigation link for the page with charts to browse. #}
+          <span>{% trans %}Charts{% endtrans %}</span>
+        </a>
         <a id="favorites" class="navbar-item" href="{{ url_for('favorites.favorites') }}"
           aria-label="{% trans %}Favorites{% endtrans %}">
           <i class="icon icon-list-alt"></i>
@@ -502,7 +511,7 @@
                 <span>{% trans %}Play History{% endtrans %}</span>
               </a>
               <hr class="navbar-divider">
-              {% if is_admin() %}
+              {% if is_host() %}
               <a id="sessions" class="navbar-item" href="{{ url_for('sessions.sessions') }}">
                 <i class="icon icon-mic-1"></i>
                 {# MSG: Dropdown link to the karaoke session management page, only shown to the host. #}

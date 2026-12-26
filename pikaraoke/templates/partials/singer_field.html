@@ -7,7 +7,7 @@
    the history exists but the host never got to name it. Both branches render
    and base.html swaps them on session_changed, so starting a session in another
    tab does not leave a stale prompt here. #}
-{% if is_admin() %}
+{% if is_host() %}
 <div class="field singer-field kj-only is-hidden">
 	<div id="singer-input" class="{% if not has_active_session() %}is-hidden{% endif %}">
 		{# MSG: Label for the KJ-mode field naming who is about to sing the songs being queued. #}

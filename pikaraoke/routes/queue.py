@@ -15,6 +15,7 @@ from pikaraoke.lib.current_app import (
     get_karaoke_instance,
     get_site_name,
     is_admin,
+    is_host,
 )
 
 _ = flask_babel.gettext
@@ -56,7 +57,9 @@ def queue():
         site_title=site_name,
         # MSG: Title of the queue page.
         title=_("Queue"),
-        admin=is_admin(),
+        admin=is_host(),
+        # Renaming touches the file, so it stays with the admin.
+        can_rename=is_admin(),
     )
 
 
@@ -70,7 +73,7 @@ def get_queue():
 @queue_bp.route("/queue/addrandom/<int:amount>", methods=["POST"])
 def add_random(amount):
     """Add random songs to the queue."""
-    if not is_admin():
+    if not is_host():
         flash(_("You don't have permission to add random songs"), "is-danger")
         return redirect(url_for("queue.queue"))
     k = get_karaoke_instance()
@@ -89,7 +92,7 @@ def add_random(amount):
 @queue_bp.arguments(ReorderForm, location="form")
 def reorder(form):
     """Handle drag-and-drop reordering of the queue."""
-    if not is_admin():
+    if not is_host():
         return json.dumps({"success": False, "error": "Unauthorized"}), 403
 
     k = get_karaoke_instance()
@@ -105,10 +108,10 @@ def reorder(form):
 @queue_bp.route("/queue/edit", methods=["POST"])
 @queue_bp.arguments(QueueEditQuery, location="query")
 def queue_edit(query):
-    """Edit queue items (admin only)."""
+    """Edit queue items (host or admin)."""
     is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
 
-    if not is_admin():
+    if not is_host():
         if is_ajax:
             return json.dumps({"success": False, "error": "Unauthorized"}), 403
         # MSG: Message shown when non-admin tries to edit queue

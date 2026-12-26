@@ -26,6 +26,12 @@ class AdminPasswordForm(Schema):
     )
 
 
+class HostPasswordForm(Schema):
+    host_password = fields.String(
+        load_default="", metadata={"description": "New host password; empty clears it"}
+    )
+
+
 class AuthForm(Schema):
     admin_password = fields.String(load_default="", metadata={"description": "Admin password"})
     next = fields.String(
@@ -178,6 +184,14 @@ def auth(form):
         session.permanent = True
         # MSG: Message shown after logging in as admin successfully
         flash(_("Admin mode granted!"), "is-success")
+    elif admin_auth.verify_host(form["admin_password"]):
+        # Not on top of an old admin session: whoever types the host password
+        # hands the device over as a host's.
+        session.pop("admin", None)
+        session["host"] = admin_auth.host_session_token
+        session.permanent = True
+        # MSG: Message shown after logging in with the host password.
+        flash(_("Host mode granted!"), "is-success")
     else:
         # MSG: Message shown after failing to login as admin
         flash(_("Incorrect admin password!"), "is-danger")
@@ -209,10 +223,36 @@ def set_admin_password(form):
     return redirect(url_for("info.info"))
 
 
+@admin_bp.route("/host_password", methods=["POST"])
+@admin_bp.arguments(HostPasswordForm, location="form")
+def set_host_password(form):
+    """Set, change or clear the host password (fork addition)."""
+    admin_auth = get_admin_auth()
+    if not is_admin() or not admin_auth.is_password_set():
+        # MSG: Message shown after trying to change the host password without permission.
+        flash(_("You don't have permission to change the host password"), "is-danger")
+        return redirect(url_for("info.info"))
+
+    password = form["host_password"]
+    if password and admin_auth.verify(password):
+        # MSG: Message shown when the new host password equals the admin password.
+        flash(_("The host password must differ from the admin password."), "is-danger")
+        return redirect(url_for("info.info"))
+    admin_auth.set_host_password(password)
+    if password:
+        # MSG: Message shown after setting a new host password.
+        flash(_("Host password set. Hosts will need to log in again."), "is-success")
+    else:
+        # MSG: Message shown after clearing the host password.
+        flash(_("Host password cleared."), "is-warning")
+    return redirect(url_for("info.info"))
+
+
 @admin_bp.route("/logout", methods=["POST"])
 def logout():
     """Log out of admin mode."""
     session.pop("admin", None)
+    session.pop("host", None)
     # MSG: Message shown after logging out as admin successfully
     flash(_("Logged out of admin mode!"), "is-success")
     return redirect(url_for("info.info"))

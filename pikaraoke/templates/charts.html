@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{# Fork addition: the karaoke website's charts, to find a song by browsing. #}
+{% block scripts %}
+<style>
+	.chart-buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-bottom: 1.5rem;
+	}
+	.chart-buttons .button {
+		max-width: 100%;
+		height: auto;
+		white-space: normal;
+	}
+	/* Flex rows, not a table: a table keeps long titles on one line and pushes
+	   the button out of the box on a narrow phone. */
+	#chart-list .chart-row {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0.5rem 0;
+		border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+	}
+	#chart-list .chart-rank {
+		flex: 0 0 2em;
+		text-align: right;
+		opacity: 0.6;
+	}
+	#chart-list .chart-text {
+		flex: 1 1 auto;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	#chart-list .chart-artist {
+		display: block;
+		font-size: 0.85em;
+		opacity: 0.75;
+	}
+	#chart-list .button {
+		flex: 0 0 auto;
+	}
+</style>
+{% endblock %}
+
+{% block content %}
+{% if chart %}
+<p>
+	{# MSG: Link from one chart back to the list of all charts. #}
+	<a href="{{ url_for('charts.charts') }}">&larr; {% trans %}All charts{% endtrans %}</a>
+</p>
+{% if songs %}
+<div id="chart-list">
+	{% for song in songs %}
+	<div class="chart-row">
+		<span class="chart-rank">{{ loop.index }}</span>
+		<div class="chart-text">
+			<strong>{{ song.title }}</strong>
+			<span class="chart-artist">{{ song.artist }}</span>
+		</div>
+		<a class="button is-small is-success add-song-link" href="#" data-song="{{ song_param(song.path) }}">
+			<i class="icon icon-list-add"></i>
+			<span>{% trans %}Queue it{% endtrans %}</span>
+		</a>
+	</div>
+	{% endfor %}
+</div>
+{% else %}
+{# MSG: Shown when none of a chart's songs are on this machine. #}
+<p>{% trans %}No song of this chart is on this machine yet.{% endtrans %}</p>
+{% endif %}
+{% elif groups %}
+{% for group in groups %}
+<h3>{{ group.title }}</h3>
+<div class="chart-buttons">
+	{% for c in group.charts %}
+	<a class="button" href="{{ url_for('charts.chart', slug=c.slug) }}">{{ c.title }}</a>
+	{% endfor %}
+</div>
+{% endfor %}
+{% else %}
+{# MSG: Shown on the charts page before the first charts were fetched from the website. #}
+<p>{% trans %}There are no charts on this machine yet. They arrive with the next sync.{% endtrans %}</p>
+{% endif %}
+{% endblock %}

@@ -39,15 +39,41 @@ class AdminAuth:
     def set_password(self, password: str | None) -> None:
         """Set the admin password, or clear it with None or an empty string."""
         if password:
-            salt = secrets.token_bytes(16)
-            self._set("password_hash", f"{salt.hex()}:{self._derive(password, salt).hex()}")
+            self._set("password_hash", self._hash(password))
         else:
             self._set("password_hash", "")
         self._set("session_token", secrets.token_hex(16))
 
     def verify(self, password: str) -> bool:
         """True if the password matches the stored hash."""
-        stored = self._get("password_hash")
+        return self._matches(password, self._get("password_hash"))
+
+    # Fork addition: a second password for the person who leads the evening. It
+    # opens the queue, the player controls and the sessions, nothing else.
+
+    @property
+    def host_session_token(self) -> str:
+        """Identifies the current host password, like session_token."""
+        return self._get("host_session_token")
+
+    def is_host_password_set(self) -> bool:
+        """True when a host can log in without the admin password."""
+        return bool(self._get("host_password_hash"))
+
+    def set_host_password(self, password: str | None) -> None:
+        """Set the host password, or clear it with None or an empty string."""
+        self._set("host_password_hash", self._hash(password) if password else "")
+        self._set("host_session_token", secrets.token_hex(16))
+
+    def verify_host(self, password: str) -> bool:
+        """True if the password matches the host password."""
+        return self._matches(password, self._get("host_password_hash"))
+
+    def _hash(self, password: str) -> str:
+        salt = secrets.token_bytes(16)
+        return f"{salt.hex()}:{self._derive(password, salt).hex()}"
+
+    def _matches(self, password: str, stored: str) -> bool:
         if not stored:
             return False
         salt, _, expected = stored.partition(":")

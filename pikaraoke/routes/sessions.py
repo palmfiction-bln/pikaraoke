@@ -5,7 +5,12 @@ from flask import flash, redirect, render_template, request, url_for
 from flask_smorest import Blueprint
 from marshmallow import Schema, fields, validate
 
-from pikaraoke.lib.current_app import get_karaoke_instance, get_site_name, is_admin
+from pikaraoke.lib.current_app import (
+    get_karaoke_instance,
+    get_site_name,
+    is_admin,
+    is_host,
+)
 from pikaraoke.lib.play_history_manager import SESSION_NAME_MAX_LENGTH
 
 _ = flask_babel.gettext
@@ -57,7 +62,7 @@ class HistoryQuery(Schema):
 @sessions_bp.before_request
 def require_admin():
     """Gate every page in this blueprint that is not named in _PUBLIC_ENDPOINTS."""
-    if request.endpoint in _PUBLIC_ENDPOINTS or is_admin():
+    if request.endpoint in _PUBLIC_ENDPOINTS or is_host():
         return None
     # MSG: Message shown when a non-admin tries to open a host-only history page
     flash(_("You don't have permission to view this page"), "is-danger")
@@ -94,7 +99,7 @@ def history(query):
         # MSG: Title of the page logging everything that has been sung.
         title=_("Play History"),
         page_size=PLAYS_PAGE_SIZE,
-        # Deleting an entry is a host action; queuing a song back up is not.
+        # Deleting an entry is an admin action; queuing a song back up is not.
         admin=is_admin(),
         sessions=_filter_sessions(),
         selected_session=query["session"],
