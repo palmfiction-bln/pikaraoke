@@ -8,7 +8,7 @@ from flask import Response, jsonify, request
 from flask_smorest import Blueprint
 from marshmallow import Schema, ValidationError, fields, validate, validates_schema
 
-from pikaraoke.lib.current_app import get_karaoke_instance, is_admin
+from pikaraoke.lib.current_app import get_karaoke_instance, is_admin, is_host
 from pikaraoke.lib.play_history_manager import RESET_SCOPES, SESSION_NAME_MAX_LENGTH
 
 _ = flask_babel.gettext
@@ -31,6 +31,9 @@ def require_admin():
     being public because a decorator was forgotten.
     """
     if request.endpoint in _PUBLIC_ENDPOINTS or is_admin():
+        return None
+    # Fork: a host runs sessions, but what was sung is only deleted by the admin.
+    if request.method != "DELETE" and is_host():
         return None
     return jsonify({"error": "Unauthorized"}), 403
 

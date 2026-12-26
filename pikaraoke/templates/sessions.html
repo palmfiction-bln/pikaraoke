@@ -728,6 +728,8 @@
 				<span class="icon mr-2"><i class="icon-pencil"></i></span>
 				<span id="opt-rename-text"></span>
 			</a>
+			{# Fork: a host leads the evening but cannot delete its history. #}
+			{% if is_admin() %}
 			<a id="opt-clear-plays" class="panel-block py-3 has-text-danger" href="#" data-action="clear">
 				<span class="icon mr-2"><i class="icon-trash"></i></span>
 				{# MSG: Menu item which deletes every play in the session but keeps the session itself. #}
@@ -738,6 +740,7 @@
 				{# MSG: Menu item which deletes the session and every play recorded in it. #}
 				{% trans %}Delete session{% endtrans %}
 			</a>
+			{% endif %}
 		</section>
 	</div>
 </div>

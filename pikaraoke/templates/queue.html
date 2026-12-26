@@ -564,7 +564,7 @@
 </table>
 
 {% if admin %}
-<div class="is-flex is-justify-content-space-between is-align-items-center mb-3">
+<div class="is-flex is-flex-wrap-wrap is-justify-content-space-between is-align-items-center mb-3">
 	<div class="is-flex is-align-items-center">
 		<a class="add-random has-text-success" href="#"
 			><i class="icon icon-plus-circled is-size-5 mr-1"></i></a>
@@ -600,10 +600,12 @@
             <span class="icon has-text-info mr-2"><i class="icon-angle-double-down"></i></span>
             {% trans %}Move to Bottom{% endtrans %}
         </a>
+        {% if can_rename %}
         <a id="opt-rename" class="panel-block py-3 edit-button" href="#">
             <span class="icon mr-2"><i class="icon-edit-1"></i></span>
             {% trans %}Rename{% endtrans %}
         </a>
+        {% endif %}
         <a id="opt-delete" class="panel-block py-3 has-text-danger" href="#" onclick="executeQueueAction('delete'); return false;">
             <span class="icon mr-2"><i class="icon-trash-empty"></i></span>
             {% trans %}Remove from Queue{% endtrans %}

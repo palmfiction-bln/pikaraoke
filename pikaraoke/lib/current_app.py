@@ -24,6 +24,18 @@ def is_admin() -> bool:
     return not auth.is_password_set() or session.get("admin") == auth.session_token
 
 
+def is_host() -> bool:
+    """Whether this request may lead the evening (fork addition).
+
+    True for admins, and for a session opened with the host password: queue,
+    player controls and karaoke sessions, but no settings, files or shutdown.
+    """
+    if is_admin():
+        return True
+    auth = get_admin_auth()
+    return auth.is_host_password_set() and session.get("host") == auth.host_session_token
+
+
 def get_karaoke_instance() -> Karaoke:
     """Get the current app's Karaoke instance
     This function returns the Karaoke instance stored in the current app's configuration.

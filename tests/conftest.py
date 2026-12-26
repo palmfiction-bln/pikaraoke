@@ -31,6 +31,7 @@ _BASE_TEMPLATE_ENDPOINTS = [
     ("/api/sessions/singers", "sessions_api.get_singers"),
     ("/enqueue", "queue.enqueue_form"),
     ("/favorites", "favorites.favorites"),
+    ("/charts", "charts.charts"),
 ]
 
 
@@ -61,6 +62,7 @@ def make_route_app(blueprint, linked_endpoints):
     app.jinja_env.globals.update(
         url_escape=quote,
         is_admin=lambda: False,
+        is_host=lambda: False,
         has_active_session=lambda: False,
         active_session_name=lambda: "",
     )

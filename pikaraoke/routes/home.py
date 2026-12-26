@@ -4,7 +4,7 @@ import flask_babel
 from flask import render_template
 from flask_smorest import Blueprint
 
-from pikaraoke.lib.current_app import get_karaoke_instance, get_site_name, is_admin
+from pikaraoke.lib.current_app import get_karaoke_instance, get_site_name, is_host
 
 _ = flask_babel.gettext
 
@@ -23,7 +23,7 @@ def home():
         # MSG: Title of the home page, which shows the song playing now.
         title=_("Now Playing"),
         transpose_value=k.playback_controller.now_playing_transpose,
-        admin=is_admin(),
+        admin=is_host(),
         is_transpose_enabled=k.is_transpose_enabled,
         volume=k.volume,
         mic_available=k.sound_manager.available,

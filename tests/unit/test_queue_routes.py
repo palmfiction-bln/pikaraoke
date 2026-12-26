@@ -178,7 +178,7 @@ class TestQueueEditSocketUpdates:
             ("clear", ""),
         ],
     )
-    @patch("pikaraoke.routes.queue.is_admin", return_value=True)
+    @patch("pikaraoke.routes.queue.is_host", return_value=True)
     @patch("pikaraoke.routes.queue.get_karaoke_instance")
     @patch("pikaraoke.routes.queue.broadcast_event")
     @patch("pikaraoke.routes.queue._", side_effect=lambda x: x)
@@ -211,7 +211,7 @@ class TestQueueEditSocketUpdates:
             ("bottom", "&song=/songs/song1.mp4", 2),
         ],
     )
-    @patch("pikaraoke.routes.queue.is_admin", return_value=True)
+    @patch("pikaraoke.routes.queue.is_host", return_value=True)
     @patch("pikaraoke.routes.queue.get_karaoke_instance")
     @patch("pikaraoke.routes.queue._", side_effect=lambda x: x)
     def test_queue_edit_top_bottom_emits_events(
@@ -237,7 +237,7 @@ class TestQueueEditSocketUpdates:
         assert len(queue_updates) == 1, "queue_update event should be emitted once"
         assert len(now_playing_updates) == 1, "now_playing_update event should be emitted once"
 
-    @patch("pikaraoke.routes.queue.is_admin", return_value=True)
+    @patch("pikaraoke.routes.queue.is_host", return_value=True)
     @patch("pikaraoke.routes.queue.get_karaoke_instance")
     def test_queue_reorder_drag_drop_emits_events(
         self, mock_get_instance, mock_is_admin, client_with_session, queue_env

@@ -1,20 +1,36 @@
 # BigCity Nights fork
 
 This fork of [PiKaraoke](https://github.com/vicwomg/pikaraoke) (GPL-3.0, like
-the original) adds one thing for a private karaoke circle: a **Favorites**
-tab. Everything else is upstream PiKaraoke.
+the original) adds three things for a private karaoke circle: a **Favorites** tab,
+a **Charts** tab and a **host password**. Everything else is upstream PiKaraoke.
 
 - Branch `bcn` holds the fork: an upstream release tag plus the additions.
   `master` mirrors upstream and is not used.
+
 - How the lists get here: the companion project's NUC sync fetches each
   member's private favorites from the karaoke website while the machine has
   internet and writes them to `~/.local/share/karaoke-sync/favorites.json`
   (override with `PIKARAOKE_FAVORITES_FILE`). Each list is stored under the
   sha256 of the member's 8-digit party code.
+
 - At the party (no internet needed) a phone opens Favorites, types the code
   once and can queue its songs; the queue shows the member's name. Wrong
   codes are limited (5 per phone and 30 overall per 10 minutes), because an
   8-digit code is only safe while guessing is slow.
+
+- **Charts** (open to everyone): the website's charts to browse, only with songs
+  whose video is on this machine. The NUC sync writes them to
+  `~/.local/share/karaoke-sync/charts.json` (override with
+  `PIKARAOKE_CHARTS_FILE`).
+
+- **Host password** (Settings, only once an admin password is set): for whoever
+  leads the evening. The same login field takes either password. A host gets the
+  queue, the player controls and the sessions (start, name, end, export), but not
+  settings, song files, deleting history or shutdown.
+
+- The player controls (`/skip`, `/pause`, `/volume` ...) now refuse everyone but
+  hosts and admins. Upstream only hides the buttons. Without an admin password
+  everyone is an admin, as upstream.
 
 ## Files of the fork
 
@@ -22,6 +38,11 @@ tab. Everything else is upstream PiKaraoke.
 - `pikaraoke/routes/favorites.py`: the routes under `/favorites`
 - `pikaraoke/templates/favorites.html`: the page
 - `tests/unit/test_favorites.py`
+- `pikaraoke/lib/charts.py`, `pikaraoke/routes/charts.py`,
+  `pikaraoke/templates/charts.html`, `tests/unit/test_charts.py`
+- host password: `lib/admin_auth.py`, `is_host()` in `lib/current_app.py`, the
+  gates in `routes/` (admin, controller, home, info, queue, sessions,
+  sessions_api) and their templates, `tests/unit/test_host_password.py`
 - small hooks: the nav link in `templates/base.html`, the blueprint in
   `app.py`, the endpoint in `tests/conftest.py`, German texts at the end of
   `translations/de_DE/LC_MESSAGES/messages.po`
