@@ -12,7 +12,13 @@ from flask_smorest import Blueprint
 from marshmallow import Schema, fields
 
 from pikaraoke.karaoke import Karaoke
-from pikaraoke.lib.current_app import get_admin_auth, get_karaoke_instance, is_admin
+from pikaraoke.lib.current_app import (
+    areas,
+    get_admin_auth,
+    get_karaoke_instance,
+    is_admin,
+    is_host,
+)
 from pikaraoke.lib.youtube_dl import get_youtubedl_version, upgrade_youtubedl
 
 _ = flask_babel.gettext
@@ -81,7 +87,7 @@ def update_ytdl():
 @admin_bp.route("/library_stats")
 def library_stats():
     """Return song count for the admin dashboard."""
-    if not is_admin():
+    if not is_host():
         return jsonify({"error": "Unauthorized"}), 403
     k = get_karaoke_instance()
     return jsonify({"song_count": len(k.song_manager.songs)})
@@ -90,7 +96,7 @@ def library_stats():
 @admin_bp.route("/sync_library", methods=["POST"])
 def sync_library():
     """Trigger a background library scan."""
-    if not is_admin():
+    if not is_host():
         return jsonify({"error": "Unauthorized"}), 403
     k = get_karaoke_instance()
     started = k.sync_library()
@@ -120,7 +126,7 @@ def quit():
 def shutdown():
     """Shut down the host system."""
     k = get_karaoke_instance()
-    if is_admin():
+    if is_host():
         # MSG: Message shown after shutting down the system.
         msg = _("Shutting down system now!")
         flash(msg, "is-danger")
@@ -137,7 +143,7 @@ def shutdown():
 def reboot():
     """Reboot the host system."""
     k = get_karaoke_instance()
-    if is_admin():
+    if is_host():
         # MSG: Message shown after rebooting the system.
         msg = _("Rebooting system now!")
         flash(msg, "is-danger")
@@ -181,6 +187,7 @@ def auth(form):
     admin_auth = get_admin_auth()
     if admin_auth.verify(form["admin_password"]):
         session["admin"] = admin_auth.session_token
+        session["area"] = "admin"
         session.permanent = True
         # MSG: Message shown after logging in as admin successfully
         flash(_("Admin mode granted!"), "is-success")
@@ -189,9 +196,13 @@ def auth(form):
         # hands the device over as a host's.
         session.pop("admin", None)
         session["host"] = admin_auth.host_session_token
+        session["area"] = "host"
         session.permanent = True
         # MSG: Message shown after logging in with the host password.
         flash(_("Host mode granted!"), "is-success")
+        # The login page has nothing more for a host.
+        if next_url == url_for("info.info"):
+            next_url = url_for("home.home")
     else:
         # MSG: Message shown after failing to login as admin
         flash(_("Incorrect admin password!"), "is-danger")
@@ -214,6 +225,7 @@ def set_admin_password(form):
     if password:
         # set_password logged every device out; keep the one that just set it.
         session["admin"] = admin_auth.session_token
+        session["area"] = "admin"
         session.permanent = True
         # MSG: Message shown after setting a new admin password.
         flash(_("Admin password set. Other devices will need to log in again."), "is-success")
@@ -253,6 +265,17 @@ def logout():
     """Log out of admin mode."""
     session.pop("admin", None)
     session.pop("host", None)
+    session.pop("area", None)
     # MSG: Message shown after logging out as admin successfully
     flash(_("Logged out of admin mode!"), "is-success")
     return redirect(url_for("info.info"))
+
+
+@admin_bp.route("/area/<name>", methods=["POST"])
+def set_area(name):
+    """Show the guest, host or admin area on this device (fork addition)."""
+    if name not in areas():
+        return jsonify({"error": "Unauthorized"}), 403
+    session["area"] = name
+    session.permanent = True
+    return redirect(url_for("info.info" if name == "admin" else "home.home"))

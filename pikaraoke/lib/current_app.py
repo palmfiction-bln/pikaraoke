@@ -13,27 +13,51 @@ from flask_socketio import emit
 from pikaraoke.karaoke import Karaoke
 from pikaraoke.lib.admin_auth import AdminAuth
 
+# Fork addition: whoever is logged in chooses the area this phone shows. A lower
+# one takes the rights along, so an admin as "guest" is treated like a guest.
+AREAS = ("guest", "host", "admin")
 
-def is_admin() -> bool:
-    """Whether this request is authenticated as the admin.
+
+def _highest_area() -> str:
+    """The highest area this request is logged in for.
 
     With no admin password set everyone is an admin -- the right default for a box
     on a home TV. Otherwise it takes a signed session established by /auth.
     """
     auth = get_admin_auth()
-    return not auth.is_password_set() or session.get("admin") == auth.session_token
+    if not auth.is_password_set() or session.get("admin") == auth.session_token:
+        return "admin"
+    if auth.is_host_password_set() and session.get("host") == auth.host_session_token:
+        return "host"
+    return "guest"
+
+
+def areas() -> tuple[str, ...]:
+    """The areas this request may choose from; just one for a guest."""
+    return AREAS[: AREAS.index(_highest_area()) + 1]
+
+
+def area() -> str:
+    """The area whose menu to show."""
+    chosen = session.get("area")
+    if chosen in areas():
+        return chosen
+    # Nobody has logged in where no password is set: most phones there are guests'.
+    return _highest_area() if get_admin_auth().is_password_set() else "guest"
+
+
+def is_admin() -> bool:
+    """Whether this request is authenticated as the admin, and not in a lower area."""
+    return _highest_area() == "admin" and session.get("area", "admin") == "admin"
 
 
 def is_host() -> bool:
     """Whether this request may lead the evening (fork addition).
 
     True for admins, and for a session opened with the host password: queue,
-    player controls and karaoke sessions, but no settings, files or shutdown.
+    player controls, sessions and the evening page, but no settings or files.
     """
-    if is_admin():
-        return True
-    auth = get_admin_auth()
-    return auth.is_host_password_set() and session.get("host") == auth.host_session_token
+    return _highest_area() != "guest" and session.get("area") != "guest"
 
 
 def get_karaoke_instance() -> Karaoke:

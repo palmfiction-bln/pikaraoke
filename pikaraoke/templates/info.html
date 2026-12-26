@@ -69,26 +69,10 @@
 				}
 			});
 
-			$("#shutdown-link").click(function (e) {
-				e.preventDefault();
-				// {# MSG: Confirmation text whe the user starts to turn off the machine running Pikaraoke. #}
-				if (window.confirm({{ _('Are you sure you want to shut down?') | tojson }})) {
-					window.postNavigate(this.href);
-				}
-			});
-
 			$("#clear-preferences-link").click(function (e) {
 				e.preventDefault();
 				// {# MSG: Confirmation text whe the user clears preferences. #}
 				if (window.confirm({{ _('Are you sure you want to clear your preferences?') | tojson }})) {
-					window.postNavigate(this.href);
-				}
-			});
-
-			$("#restart-link").click(function (e) {
-				e.preventDefault();
-				// {# MSG: Confirmation text whe the user starts to reboot the machine running Pikaraoke. #}
-				if (window.confirm({{ _('Are you sure you want to reboot?') | tojson }})) {
 					window.postNavigate(this.href);
 				}
 			});
@@ -253,25 +237,6 @@
 				console.error("Failed to fetch system stats");
 			});
 
-			// Song library stats
-			$.getJSON("{{ url_for('admin.library_stats') }}", function(data) {
-				if (!data.error) {
-					$("#library-song-count").text(data.song_count);
-				}
-			});
-
-			// Sync Now button
-			$("#sync-library-btn").click(function() {
-				var $btn = $(this);
-				$btn.addClass("is-loading").prop("disabled", true);
-				$.post("{{ url_for('admin.sync_library') }}", function(data) {
-					if (data.status !== "already_syncing") return;
-					// stays disabled -- sync_finished will re-enable
-				}).fail(function() {
-					$btn.removeClass("is-loading").prop("disabled", false);
-				});
-			});
-
 			// Wiping every session and play asks for a typed confirmation rather
 			// than a click, matching the clear-queue control: the friction is
 			// proportional to what cannot be undone.
@@ -288,54 +253,24 @@
 				});
 			});
 
-			// SocketIO: manage Sync Now button state
-			window.socket.on("sync_started", function() {
-				$("#sync-library-btn").addClass("is-loading").prop("disabled", true);
-			});
-			window.socket.on("sync_finished", function() {
-				$("#sync-library-btn").removeClass("is-loading").prop("disabled", false);
-				$.getJSON("{{ url_for('admin.library_stats') }}", function(data) {
-					if (!data.error) $("#library-song-count").text(data.song_count);
-				});
-				showNotification({{ _('Library sync complete') | tojson }}, "is-success");
-			});
 		});
 	</script>
 {% endblock %}
 
 {% block content %}
 
-	<div class="card">
-		<div class="card-content">
-			<div class="content has-text-centered">
-				<p>
-					{# MSG: Label which appears before a url which links to the current page. #}
-					{%- trans -%}
-						URL of {{site_title}}:
-					{%- endtrans -%}
-				</p>
-				<p class="is-size-4 has-text-warning has-text-centered">{{ url }}</p>
-				{# MSG: Label before a QR code which brings a frind (pal) to the main page if scanned, so they can also add songs. QR code follows this text. #}
-				<p>{% trans %}Handy URL QR code to share with a pal:{% endtrans %}</p>
-				<img id="qr-img" width="300px" src="{{ url_for('images.qrcode') }}" style="image-rendering: pixelated" />
-			</div>
-		</div>
-	</div>
-
-	{% if not admin and admin_password_set %}
-		{# MSG: Title of the admin section. #}
-		<h2>{% trans %}Admin{% endtrans %}</h2>
+	{% if areas()|length > 1 and not admin and admin_password_set %}
+		<p>{% trans %}You are logged in on this phone. Choose above what you want to see.{% endtrans %}</p>
+		<form action="{{ url_for('admin.logout') }}" method="post">
+			<button class="button is-primary">{% trans %}Log out{% endtrans %}</button>
+		</form>
+	{% elif not admin and admin_password_set %}
+		{# MSG: Heading of the login form for hosts and admins. #}
+		<h2 class="mt-5">{% trans %}For hosts and admins{% endtrans %}</h2>
 
 		<div class="card">
 			<div class="card-content">
 				<div class="content">
-					{% if host %}
-					{# MSG: Tells a device logged in with the host password what it may do. #}
-					<p>{% trans %}You are logged in as host: queue, player controls and sessions.{% endtrans %}</p>
-					<form action="{{ url_for('admin.logout') }}" method="post" class="mb-4">
-						<button class="button is-primary">{% trans %}Log out{% endtrans %}</button>
-					</form>
-					{% endif %}
 					{% if host_password_set %}
 					{# MSG: Title of the login form when a host password exists too. #}
 					<p>{% trans %}Enter the host or administrator password{% endtrans %}</p>
@@ -362,136 +297,36 @@
 		</div>
 	{% endif %}
 
-	{% if admin %}
-
-		{# MSG: Title of the song library section. #}
-		<h2>{% trans %}Song Library{% endtrans %}</h2>
-
-		<div class="card">
-			<header class="card-header py-3 px-5 collapsible-header is-collapsed">
-				{# MSG: Header of the song library management section. #}
-				<h3 class="m-0">{% trans %}Library{% endtrans %}</h3>
-			</header>
-			<div class="card-content collapsible-content">
-				<div class="content">
-					<p>
-						{# MSG: Song count display in the library card. #}
-						{% trans %}Songs in library:{% endtrans %} <strong id="library-song-count">...</strong>
-					</p>
-					<button id="sync-library-btn" class="button is-primary is-inverted">
-						{# MSG: Button to trigger a background library scan. #}
-						{% trans %}Sync Now{% endtrans %}
-					</button>
-					<p class="is-size-7 has-text-warning mt-3">
-						{# MSG: Help text explaining what Sync Now does. #}
-						{% trans %}Reconciles the library with the song directory in the background.{% endtrans %}
-					</p>
-				</div>
-			</div>
-
-			<hr class="my-0">
-
-			<header class="card-header py-3 px-5 collapsible-header is-collapsed">
-				{# MSG: Header of the song renaming settings section. #}
-				<h3 class="m-0">{% trans %}Renaming{% endtrans %}</h3>
-			</header>
-			<div class="card-content collapsible-content">
-				<div class="content">
-					<div class="user-preference-container is-align-items-center">
-						<div class="select">
-							<select id="pref-name-order" class="user-preference-input" data-pref="suggestion_name_order" data-start-value="{{ suggestion_name_order }}">
-								{# MSG: Option for naming songs artist first, e.g. "Abba - Waterloo". #}
-								<option value="artist_title" {% if suggestion_name_order == 'artist_title' %}selected{% endif %}>{% trans %}Artist - Title{% endtrans %}</option>
-								{# MSG: Option for naming songs title first, e.g. "Waterloo - Abba". #}
-								<option value="title_artist" {% if suggestion_name_order == 'title_artist' %}selected{% endif %}>{% trans %}Title - Artist{% endtrans %}</option>
-							</select>
-						</div>
-						<label class="label" for="pref-name-order">{# MSG: Label for the suggestion name order dropdown #} {% trans %}Order of iTunes suggested song names{% endtrans %}
-						</label>
-					</div>
-
-					<div class="user-preference-container is-align-items-center">
-						<div class="select">
-							<select id="pref-itunes-country" class="user-preference-input" data-pref="itunes_search_country" data-start-value="{{ itunes_search_country }}">
-								{% for code, name in itunes_countries.items() %}
-								<option value="{{ code }}" {% if itunes_search_country == code %}selected{% endif %}>{{ name }}</option>
-								{% endfor %}
-							</select>
-						</div>
-						<label class="label" for="pref-itunes-country">{# MSG: Label for iTunes search country dropdown #} {% trans %}iTunes search country{% endtrans %}
-						</label>
-					</div>
-				</div>
-			</div>
-
-			<hr class="my-0">
-
-			{# A section of its own rather than another control under Library: the
-			   play log is not the song library, and the one irreversible action in
-			   this feature should not sit a click away from Sync Now. It lives here
-			   rather than on the pages that report it -- a chart is for reading.
-			   Clearing a single session is still offered from that session's own
-			   row on the Sessions page. #}
-			<header class="card-header py-3 px-5 collapsible-header is-collapsed">
-				{# MSG: Header of the play history management section of the settings page. #}
-				<h3 class="m-0">{% trans %}Play History{% endtrans %}</h3>
-			</header>
-			<div class="card-content collapsible-content">
-				<div class="content">
-					<button id="reset-history-btn" class="button is-danger is-outlined">
-						{# MSG: Button which deletes the entire play history, every session and every play. #}
-						{% trans %}Reset all history{% endtrans %}
-					</button>
-					<p class="is-size-7 has-text-warning mt-3">
-						{# MSG: Help text explaining what Reset all history does. #}
-						{% trans %}Deletes every session and every play on record. This cannot be undone.{% endtrans %}
-					</p>
-				</div>
+	{% if not admin %}
+	<div class="card mt-5">
+		<div class="card-content">
+			<div class="content has-text-centered">
+				<p>
+					{# MSG: Label which appears before a url which links to the current page. #}
+					{%- trans -%}
+						URL of {{site_title}}:
+					{%- endtrans -%}
+				</p>
+				<p class="is-size-4 has-text-warning has-text-centered">{{ url }}</p>
+				{# MSG: Label before a QR code which brings a frind (pal) to the main page if scanned, so they can also add songs. QR code follows this text. #}
+				<p>{% trans %}Handy URL QR code to share with a pal:{% endtrans %}</p>
+				<img id="qr-img" width="300px" src="{{ url_for('images.qrcode') }}" style="image-rendering: pixelated" />
 			</div>
 		</div>
+	</div>
+	{% endif %}
 
-		{# MSG: Title of the user preferences section. #}
-		<h2>{% trans %}User Preferences{% endtrans %}</h2>
+	{% if admin %}
+	{# Fork addition: one section per topic. What a host needs during an evening is on
+	   the host page (evening.html), so nothing is in two places. #}
 
-		<div class="card">
-			<header class="card-header py-3 px-5 collapsible-header is-collapsed">
-				<div class="media-content">
-					{# MSG: Title text for the splash screen settings section of preferences #}
-					<h3 class="mb-0">{% trans %}Splash screen settings{% endtrans %}</h3>
-
-				</div>
-			</header>
-			<div class="card-content collapsible-content">
-				<div class="content">
-					<div class="user-preference-container">
-						<input id="pref-bg-video" class="user-preference-checkbox checkbox" type="checkbox" data-pref="disable_bg_video" {% if disable_bg_video == True %}checked{% endif %} />
-						<label class="label" for="pref-bg-video">{# MSG: Checkbox label which enable/disables background video on the Splash Screen #} {% trans %}Disable background video{% endtrans %}
-						</label>
-					</div>
-
-					<div class="user-preference-container">
-						<input id="pref-bg-music" class="user-preference-checkbox checkbox" type="checkbox" data-pref="disable_bg_music" {% if disable_bg_music == True %}checked{% endif %} />
-						<label class="label" for="pref-bg-music">{# MSG: Checkbox label which enable/disables background music on the Splash Screen #} {% trans %}Disable background music{% endtrans %}
-						</label>
-					</div>
-
-					<div class="user-preference-container">
-						<input id="pref-score" type="checkbox" class="user-preference-checkbox checkbox" data-pref="disable_score" {% if disable_score == True %}checked{% endif %}>
-						<label class="label" for="pref-score">{# MSG: Checkbox label which enable/disables the Score Screen #} {% trans %}Disable the score screen after each song{% endtrans %}
-						</label>
-					</div>
-
-					<div class="user-preference-container">
-						<input id="pref-notifications" type="checkbox" class="user-preference-checkbox checkbox" data-pref="hide_notifications" {% if hide_notifications == True %}checked{% endif %}>
-						<label class="label" for="pref-notifications">{# MSG: Checkbox label which enable/disables notifications on the splash screen #} {% trans %}Hide notifications{% endtrans %}
-						</label>
-					</div>
-
-					<div class="user-preference-container">
-						<input id="pref-splash-clock" type="checkbox" class="user-preference-checkbox checkbox" data-pref="show_splash_clock" {% if show_splash_clock == True %}checked{% endif %}>
-						<label class="label" for="pref-splash-clock">{# MSG: Checkbox label which enable/disables the digital clock on the splash screen #} {% trans %}Show splash clock{% endtrans %}
-						</label>
-					</div>
+	<div class="card mb-3">
+		<header class="card-header py-3 px-5 collapsible-header is-collapsed">
+			{# MSG: Settings section: what the TV shows. #}
+			<h3 class="m-0">{% trans %}Screen{% endtrans %}</h3>
+		</header>
+		<div class="card-content collapsible-content">
+			<div class="content">
 					<div class="user-preference-container">
 						<input id="pref-qr-code" type="checkbox" class="user-preference-checkbox checkbox" data-pref="hide_url" {% if hide_url == True %}checked{% endif %}>
 						<label class="label" for="pref-qr-code">{# MSG: Checkbox label which enable/disables the URL display #} {% trans %}Hide the URL and QR code{% endtrans %}
@@ -511,20 +346,20 @@
 					</div>
 
 					<div class="user-preference-container">
+						<input id="pref-splash-clock" type="checkbox" class="user-preference-checkbox checkbox" data-pref="show_splash_clock" {% if show_splash_clock == True %}checked{% endif %}>
+						<label class="label" for="pref-splash-clock">{# MSG: Checkbox label which enable/disables the digital clock on the splash screen #} {% trans %}Show splash clock{% endtrans %}
+						</label>
+					</div>
+
+					<div class="user-preference-container">
+						<input id="pref-notifications" type="checkbox" class="user-preference-checkbox checkbox" data-pref="hide_notifications" {% if hide_notifications == True %}checked{% endif %}>
+						<label class="label" for="pref-notifications">{# MSG: Checkbox label which enable/disables notifications on the splash screen #} {% trans %}Hide notifications{% endtrans %}
+						</label>
+					</div>
+
+					<div class="user-preference-container">
 						<input id="pref-overlay" type="checkbox" class="user-preference-checkbox checkbox" data-pref="hide_overlay" {% if hide_overlay == True %}checked{% endif %}>
 						<label class="label" for="pref-overlay">{# MSG: Checkbox label which enable/disables showing overlay data on the splash screen #} {% trans %}Hide all overlays, including now playing, up next, and QR code{% endtrans %}
-						</label>
-					</div>
-
-					<div class="user-preference-container is-align-items-center">
-						<input id="pref-volume" class="user-preference-input input" type="number" min="0" max="100" step="5" data-pref="volume" data-start-value="{{ volume }}" value="{{ volume }}" />
-						<label class="label" for="pref-volume">{# MSG: Numberbox label for setting the default video volume#} {% trans %}Default volume of the videos (min 0, max 100){% endtrans %}
-						</label>
-					</div>
-
-					<div class="user-preference-container is-align-items-center">
-						<input id="bg-music-volume" class="user-preference-input input" type="number" min="0" max="100" step="5" data-pref="bg_music_volume" data-start-value="{{ bg_music_volume }}" value="{{ bg_music_volume }}" />
-						<label class="label" for="bg-music-volume">{# MSG: Numberbox label for setting the background music volume#} {% trans %}Volume of the background music (min 0, max 100){% endtrans %}
 						</label>
 					</div>
 
@@ -541,20 +376,77 @@
 							{# MSG: Numberbox label for setting the delay before playing the next song #} {% trans %}The delay in seconds before starting the next song{% endtrans %}
 						</label>
 					</div>
-				</div>
+
+				<h4 class="mt-5">{% trans %}Score phrases{% endtrans %}</h4>
+				{# MSG: Help text explaining how to add phrases #}
+					<p class="subtitle has-text-warning mt-1 is-size-6">{% trans %}Add one phrase per line in each box and hit save.{% endtrans %}</p>
+					{# MSG: Title for LOW Score Phrases #}
+					<h5>{% trans %}LOW Score Phrases (score < 30){% endtrans %}</h5>
+					{# MSG: Placeholder for the low score phrases textarea #}
+					<textarea id="low-score-phrases" class="textarea" placeholder="{% trans %}Could be better...{% endtrans %}">{{ score_phrases.low | replace('|', '\n') }}</textarea>
+					<hr>
+					{# MSG: Title for MID Score Phrases #}
+					<h5>{% trans %}MID Score Phrases (30 > score < 60){% endtrans %}</h5>
+					{# MSG: Placeholder for the MID score phrases textarea #}
+					<textarea id="mid-score-phrases" class="textarea" placeholder="{% trans %}That was ok...{% endtrans %}">{{ score_phrases.mid | replace('|', '\n') }}</textarea>
+					<hr>
+					{# MSG: Title for HIGH Score Phrases #}
+					<h5>{% trans %}HIGH Score Phrases (60 < score){% endtrans %}</h5>
+					{# MSG: Placeholder for the HIGH score phrases textarea #}
+					<textarea id="high-score-phrases" class="textarea" placeholder="{% trans %}Wonderfull...{% endtrans %}">{{ score_phrases.high | replace('|', '\n') }}</textarea>
+					<a id="save-phrases" class="button is-fullwidth is-primary mt-5">{% trans %}Save phrases{% endtrans %}</a>
 			</div>
+		</div>
+	</div>
 
-			{% if mic_passthrough_enabled %}
-			<hr class="my-0">
+	<div class="card mb-3">
+		<header class="card-header py-3 px-5 collapsible-header is-collapsed">
+			{# MSG: Settings section: volume, synchronization and microphones. #}
+			<h3 class="m-0">{% trans %}Sound and playback{% endtrans %}</h3>
+		</header>
+		<div class="card-content collapsible-content">
+			<div class="content">
+					<div class="user-preference-container is-align-items-center">
+						<input id="pref-volume" class="user-preference-input input" type="number" min="0" max="100" step="5" data-pref="volume" data-start-value="{{ volume }}" value="{{ volume }}" />
+						<label class="label" for="pref-volume">{# MSG: Numberbox label for setting the default video volume#} {% trans %}Default volume of the videos (min 0, max 100){% endtrans %}
+						</label>
+					</div>
 
-			<header class="card-header py-3 px-5 collapsible-header is-collapsed">
-				<div class="media-content">
-					<h3 class="mb-0">{% trans %}Audio{% endtrans %}</h3>
-				</div>
-			</header>
-			<div class="card-content collapsible-content">
-				<div class="content">
-					{% if mic_available %}
+					<div class="user-preference-container">
+						<input id="pref-normalize" type="checkbox" class="user-preference-checkbox checkbox" data-pref="normalize_audio" {% if normalize_audio == True %}checked{% endif %}>
+						<label class="label" for="pref-normalize">{# MSG: Checkbox label which enable/disables audio volume normalization #} {% trans %}Normalize audio volume{% endtrans %}
+						</label>
+					</div>
+
+					<div class="user-preference-container is-align-items-center">
+					<input id="pref-avsync" class="user-preference-input input" type="number" step="0.1" min="-10" max="10" data-pref="avsync" data-start-value="{{ avsync }}" value="{{ avsync }}" />
+					<label class="label" for="pref-avsync">
+							{# MSG: Numberbox label for audio video synchronization #} {% trans %}Fix the audio and video synchronization in seconds (negative = advances audio | positive = delays audio){% endtrans %}
+					</label>
+					</div>
+
+					<div class="user-preference-container">
+					<input id="pref-complete_transcode_before_play" type="checkbox" class="user-preference-checkbox checkbox" data-pref="complete_transcode_before_play" {% if complete_transcode_before_play == True %}checked{% endif %}>
+					<label class="label" for="pref-complete_transcode_before_play">{# MSG: Checkbox label which enable/disables full transcode before playback #} {% trans %}Transcode video completely before playing (better browser compatibility, slower starts). Buffer size will be ignored.*{% endtrans %}
+					</label>
+					</div>
+
+					<div class="user-preference-container is-align-items-center">
+					<input id="pref-buffer-size" class="user-preference-input input" type="number" min="0" max="9999" data-pref="buffer_size" data-start-value="{{ buffer_size }}" value="{{ buffer_size }}" />
+					<label class="label" for="pref-buffer-size">
+							{# MSG: Numberbox label for setting the buffer size in kilobytes  #} {% trans %}Buffer size in kilobytes. Transcode this amount of the video before sending it to the splash screen. {% endtrans %}
+					</label>
+					</div>
+
+					<div class="user-preference-container">
+					<input id="pref-cdg-scaling" type="checkbox" class="user-preference-checkbox checkbox" data-pref="cdg_pixel_scaling" {% if cdg_pixel_scaling == True %}checked{% endif %}>
+					<label class="label" for="pref-cdg-scaling">{# MSG: Checkbox label which enable/disables CDG pixel scaling #} {% trans %}Enable CDG pixel scaling (crisper visuals for CDG files, may increase CPU usage){% endtrans %}
+					</label>
+					</div>
+
+				{% if mic_passthrough_enabled %}
+				<hr>
+				{% if mic_available %}
 					<h5 class="mb-2">{% trans %}Microphones{% endtrans %}</h5>
 					<p class="is-size-7 has-text-grey mb-2">
 						{% trans %}Microphones detected on the server. Audio is routed directly to speakers.{% endtrans %}
@@ -592,134 +484,18 @@
 						{% trans %}and restart PiKaraoke.{% endtrans %}
 					</p>
 					{% endif %}
-				</div>
+				{% endif %}
 			</div>
-			{% endif %}
+		</div>
+	</div>
 
-			<hr class="my-0">
-
-			<header class="card-header py-3 px-5 collapsible-header is-collapsed">
-				<div class="media-content">
-				{# MSG: Title text for the Score Phrases section of preferences #}
-				<h3 class="m-0">{% trans %}Score phrases{% endtrans %}</h3>
-
-			</div>
+	<div class="card mb-3">
+		<header class="card-header py-3 px-5 collapsible-header is-collapsed">
+			{# MSG: Settings section: the songs page, downloads and song names. #}
+			<h3 class="m-0">{% trans %}Library and downloads{% endtrans %}</h3>
 		</header>
 		<div class="card-content collapsible-content">
 			<div class="content">
-					{# MSG: Help text explaining how to add phrases #}
-					<p class="subtitle has-text-warning mt-1 is-size-6">{% trans %}Add one phrase per line in each box and hit save.{% endtrans %}</p>
-					{# MSG: Title for LOW Score Phrases #}
-					<h5>{% trans %}LOW Score Phrases (score < 30){% endtrans %}</h5>
-					{# MSG: Placeholder for the low score phrases textarea #}
-					<textarea id="low-score-phrases" class="textarea" placeholder="{% trans %}Could be better...{% endtrans %}">{{ score_phrases.low | replace('|', '\n') }}</textarea>
-					<hr>
-					{# MSG: Title for MID Score Phrases #}
-					<h5>{% trans %}MID Score Phrases (30 > score < 60){% endtrans %}</h5>
-					{# MSG: Placeholder for the MID score phrases textarea #}
-					<textarea id="mid-score-phrases" class="textarea" placeholder="{% trans %}That was ok...{% endtrans %}">{{ score_phrases.mid | replace('|', '\n') }}</textarea>
-					<hr>
-					{# MSG: Title for HIGH Score Phrases #}
-					<h5>{% trans %}HIGH Score Phrases (60 < score){% endtrans %}</h5>
-					{# MSG: Placeholder for the HIGH score phrases textarea #}
-					<textarea id="high-score-phrases" class="textarea" placeholder="{% trans %}Wonderfull...{% endtrans %}">{{ score_phrases.high | replace('|', '\n') }}</textarea>
-					<a id="save-phrases" class="button is-fullwidth is-primary mt-5">Save phrases</a>
-				</div>
-			</div>
-
-			<hr class="my-0">
-
-			<header class="card-header py-3 px-5 collapsible-header is-collapsed">
-				<h3 class="m-0">{# MSG: Title text for the language settings section of preferences #}{% trans %}Language settings{% endtrans %}</h3>
-			</header>
-			<div class="card-content collapsible-content">
-				<div class="content">
-
-					<div class="user-preference-container is-align-items-center">
-						<div class="select">
-							<select id="pref-language" class="user-preference-input" data-pref="preferred_language" data-start-value="{{ preferred_language }}">
-								{% for lang_code, lang_name in languages.items() %}
-								<option value="{{ lang_code }}" {% if preferred_language == lang_code %}selected{% endif %}>{{ lang_name }}</option>
-								{% endfor %}
-							</select>
-						</div>
-						<label class="label" for="pref-language">{# MSG: Label for language selection dropdown #} {% trans %}Preferred language (requires restart){% endtrans %}
-						</label>
-					</div>
-				</div>
-			</div>
-
-			<hr class="my-0">
-
-			<header class="card-header py-3 px-5 collapsible-header is-collapsed">
-				<h3 class="m-0">{# MSG: Title text for the server settings section of preferences #}{% trans %}Server settings{% endtrans %}</h3>
-			</header>
-			<div class="card-content collapsible-content">
-				<div class="content">
-
-					<div class="user-preference-container">
-						<input id="pref-normalize" type="checkbox" class="user-preference-checkbox checkbox" data-pref="normalize_audio" {% if normalize_audio == True %}checked{% endif %}>
-						<label class="label" for="pref-normalize">{# MSG: Checkbox label which enable/disables audio volume normalization #} {% trans %}Normalize audio volume{% endtrans %}
-						</label>
-					</div>
-
-					<div class="user-preference-container">
-					<input id="pref-high-quality" type="checkbox" class="user-preference-checkbox checkbox" data-pref="high_quality" {% if high_quality == True  %}checked{% endif %}>
-					<label class="label" for="pref-high-quality">{# MSG: Checkbox label which enable/disables high quality video downloads #} {% trans %}Download high quality videos{% endtrans %}
-					</label>
-					</div>
-
-					<div class="user-preference-container">
-					<input id="pref-complete_transcode_before_play" type="checkbox" class="user-preference-checkbox checkbox" data-pref="complete_transcode_before_play" {% if complete_transcode_before_play == True %}checked{% endif %}>
-					<label class="label" for="pref-complete_transcode_before_play">{# MSG: Checkbox label which enable/disables full transcode before playback #} {% trans %}Transcode video completely before playing (better browser compatibility, slower starts). Buffer size will be ignored.*{% endtrans %}
-					</label>
-					</div>
-
-					<div class="user-preference-container">
-					<input id="pref-cdg-scaling" type="checkbox" class="user-preference-checkbox checkbox" data-pref="cdg_pixel_scaling" {% if cdg_pixel_scaling == True %}checked{% endif %}>
-					<label class="label" for="pref-cdg-scaling">{# MSG: Checkbox label which enable/disables CDG pixel scaling #} {% trans %}Enable CDG pixel scaling (crisper visuals for CDG files, may increase CPU usage){% endtrans %}
-					</label>
-					</div>
-
-					<div class="user-preference-container">
-					<input id="pref-enable-title-tidy" type="checkbox" class="user-preference-checkbox checkbox" data-pref="enable_title_tidy" {% if enable_title_tidy == True %}checked{% endif %}>
-					<label class="label" for="pref-enable-title-tidy">{# MSG: Checkbox label which enables automatic cleanup of YouTube song titles #} {% trans %}Enable automatic YouTube title cleanup (strips noise words like "Karaoke Version HD"){% endtrans %}
-					</label>
-					</div>
-
-					<div class="user-preference-container">
-					<input id="pref-enable-folder-browsing" type="checkbox" class="user-preference-checkbox checkbox" data-pref="enable_folder_browsing" {% if enable_folder_browsing == True %}checked{% endif %}>
-					<label class="label" for="pref-enable-folder-browsing">{# MSG: Checkbox label which enables browsing the song library by folder #} {% trans %}Enable folder browsing (adds a Folders view to the Songs page when the library has subfolders){% endtrans %}
-					</label>
-					</div>
-
-					<div class="user-preference-container is-align-items-center">
-					<input id="pref-avsync" class="user-preference-input input" type="number" step="0.1" min="-10" max="10" data-pref="avsync" data-start-value="{{ avsync }}" value="{{ avsync }}" />
-					<label class="label" for="pref-avsync">
-							{# MSG: Numberbox label for audio video synchronization #} {% trans %}Fix the audio and video synchronization in seconds (negative = advances audio | positive = delays audio){% endtrans %}
-					</label>
-					</div>
-
-					<div class="user-preference-container is-align-items-center">
-					<input id="pref-limit-user-songs-by" class="user-preference-input input" type="number" min="0" max="99" data-pref="limit_user_songs_by" data-start-value="{{ limit_user_songs_by }}" value="{{ limit_user_songs_by }}" />
-					<label class="label" for="pref-limit-user-songs-by">
-							{# MSG: Numberbox label for limitting the number of songs for each player #} {% trans %}Limit of songs an individual user can add to the queue (0 = unlimited){% endtrans %}
-					</label>
-					</div>
-
-					<div class="user-preference-container">
-					<input id="pref-fair-queue" type="checkbox" class="user-preference-checkbox checkbox" data-pref="enable_fair_queue" {% if enable_fair_queue == True %}checked{% endif %}>
-					<label class="label" for="pref-fair-queue">{# MSG: Checkbox label which enable/disables fair queue (round-robin) mode #} {% trans %}Enable fair queue (round-robin mode ensures users take turns){% endtrans %}
-					</label>
-					</div>
-
-					<div class="user-preference-container is-align-items-center">
-					<input id="pref-buffer-size" class="user-preference-input input" type="number" min="0" max="9999" data-pref="buffer_size" data-start-value="{{ buffer_size }}" value="{{ buffer_size }}" />
-					<label class="label" for="pref-buffer-size">
-							{# MSG: Numberbox label for setting the buffer size in kilobytes  #} {% trans %}Buffer size in kilobytes. Transcode this amount of the video before sending it to the splash screen. {% endtrans %}
-					</label>
-					</div>
-
 					<div class="user-preference-container is-align-items-center">
 						<div class="select">
 							<select id="pref-browse-per-page" class="user-preference-input" data-pref="browse_results_per_page" data-start-value="{{ browse_results_per_page }}">
@@ -733,86 +509,52 @@
 						</label>
 					</div>
 
-					{% if keep_awake_unsupported %}
-					<p class="is-size-7 has-text-grey">
-						{% if keep_awake_unsupported == "container" %}
-						{# MSG: Shown instead of the keep-awake checkbox when running in a container. #} {% trans %}Keep the server awake: unavailable in a container. Disable sleep on the host.{% endtrans %}
-						{% elif keep_awake_unsupported == "missing_tool" %}
-						{# MSG: Shown instead of the keep-awake checkbox when the required tool is missing. #} {% trans %}Keep the server awake: needs systemd-inhibit (Linux) or caffeinate (macOS).{% endtrans %}
-						{% else %}
-						{# MSG: Shown instead of the keep-awake checkbox on platforms without a wake lock. #} {% trans %}Keep the server awake: not supported on this platform.{% endtrans %}
-						{% endif %}
-					</p>
-					{% else %}
 					<div class="user-preference-container">
-						<input id="pref-keep-awake" type="checkbox" class="user-preference-checkbox checkbox" data-pref="keep_awake" {% if keep_awake == True %}checked{% endif %}>
-						<label class="label" for="pref-keep-awake">{# MSG: Checkbox label which stops the server machine from sleeping #} {% trans %}Keep the server awake while PiKaraoke is running{% endtrans %}
+					<input id="pref-enable-folder-browsing" type="checkbox" class="user-preference-checkbox checkbox" data-pref="enable_folder_browsing" {% if enable_folder_browsing == True %}checked{% endif %}>
+					<label class="label" for="pref-enable-folder-browsing">{# MSG: Checkbox label which enables browsing the song library by folder #} {% trans %}Enable folder browsing (adds a Folders view to the Songs page when the library has subfolders){% endtrans %}
+					</label>
+					</div>
+
+					<div class="user-preference-container">
+					<input id="pref-high-quality" type="checkbox" class="user-preference-checkbox checkbox" data-pref="high_quality" {% if high_quality == True  %}checked{% endif %}>
+					<label class="label" for="pref-high-quality">{# MSG: Checkbox label which enable/disables high quality video downloads #} {% trans %}Download high quality videos{% endtrans %}
+					</label>
+					</div>
+
+					<div class="user-preference-container">
+					<input id="pref-enable-title-tidy" type="checkbox" class="user-preference-checkbox checkbox" data-pref="enable_title_tidy" {% if enable_title_tidy == True %}checked{% endif %}>
+					<label class="label" for="pref-enable-title-tidy">{# MSG: Checkbox label which enables automatic cleanup of YouTube song titles #} {% trans %}Enable automatic YouTube title cleanup (strips noise words like "Karaoke Version HD"){% endtrans %}
+					</label>
+					</div>
+
+				<h4 class="mt-5">{% trans %}Renaming{% endtrans %}</h4>
+					<div class="user-preference-container is-align-items-center">
+						<div class="select">
+							<select id="pref-name-order" class="user-preference-input" data-pref="suggestion_name_order" data-start-value="{{ suggestion_name_order }}">
+								{# MSG: Option for naming songs artist first, e.g. "Abba - Waterloo". #}
+								<option value="artist_title" {% if suggestion_name_order == 'artist_title' %}selected{% endif %}>{% trans %}Artist - Title{% endtrans %}</option>
+								{# MSG: Option for naming songs title first, e.g. "Waterloo - Abba". #}
+								<option value="title_artist" {% if suggestion_name_order == 'title_artist' %}selected{% endif %}>{% trans %}Title - Artist{% endtrans %}</option>
+							</select>
+						</div>
+						<label class="label" for="pref-name-order">{# MSG: Label for the suggestion name order dropdown #} {% trans %}Order of iTunes suggested song names{% endtrans %}
 						</label>
 					</div>
-					{% endif %}
 
-					<div style="margin-top: 20px">
-						{# MSG: Text for the link where the user can clear all user preferences #}
-						<a id="clear-preferences-link" class="button is-danger is-outlined" href="{{ url_for('preferences.clear_preferences') }}">{% trans %}Clear preferences{% endtrans %}</a>
+					<div class="user-preference-container is-align-items-center">
+						<div class="select">
+							<select id="pref-itunes-country" class="user-preference-input" data-pref="itunes_search_country" data-start-value="{{ itunes_search_country }}">
+								{% for code, name in itunes_countries.items() %}
+								<option value="{{ code }}" {% if itunes_search_country == code %}selected{% endif %}>{{ name }}</option>
+								{% endfor %}
+							</select>
+						</div>
+						<label class="label" for="pref-itunes-country">{# MSG: Label for iTunes search country dropdown #} {% trans %}iTunes search country{% endtrans %}
+						</label>
 					</div>
 
-				</div>
-			</div>
-		</div>
-
-		{# MSG: Title of the system data section. #}
-		<h2>{% trans %}System Data{% endtrans %}</h2>
-
-		<div class="card">
-			<header class="card-header py-3 px-5">
-					{# MSG: Header of the information section about the computer running Pikaraoke. #}
-					<h3 class="m-0">{% trans %}System Info{% endtrans %}</h3>
-			</header>
-			<div class="card-content">
-				<div class="content">
-					<ul>
-					{# MSG: The hardware platform  #}
-					<li><u>{% trans %}Platform:{% endtrans %}</u> {{ platform }}</li>
-					{# MSG: The os version  #}
-					<li><u>{% trans %}OS Version:{% endtrans %}</u> {{ os_version }}</li>
-					{# MSG: The version of the program "yt-dlp". #}
-					<li><u>{% trans %}yt-dlp version:{% endtrans %}</u> {{ youtubedl_version }}</li>
-					{# MSG: The version of the program "ffmpeg". #}
-					<li><u>{% trans %}FFmpeg version:{% endtrans %}</u> {{ ffmpeg_version }} {% if not is_transpose_enabled %} (missing lib-rubberband, pitch shift is not supported) {% endif %}</li>
-					{# MSG: The version of Pikaraoke running right now. #}
-					<li><u>{% trans %}Pikaraoke version:{% endtrans %}</u> {{ pikaraoke_version }}</li>
-					</ul>
-				</div>
-			</div>
-			<header class="card-header py-3 px-5">
-					{# MSG: Header of the information section about the System stats. #}
-					<h3 class="m-0">{% trans %}System stats{% endtrans %}</h3>
-			</header>
-			<div class="card-content">
-				<div class="content">
-					<ul>
-					{# MSG: The CPU usage of the computer running Pikaraoke. #}
-					<li>{% trans %}CPU:{% endtrans %} <span id="system-cpu">{% trans %}Loading...{% endtrans %}</span></li>
-					{# MSG: The disk usage of the computer running Pikaraoke. Used by downloaded songs. #}
-					<li>{% trans %}Disk Usage:{% endtrans %} <span id="system-disk">{% trans %}Loading...{% endtrans %}</span></li>
-					{# MSG: The memory (RAM) usage of the computer running Pikaraoke. #}
-					<li>{% trans %}Memory:{% endtrans %} <span id="system-memory">{% trans %}Loading...{% endtrans %}</span></li>
-					</ul>
-				</div>
-			</div>
-		</div>
-
-		{# MSG: Title of the updates section. #}
-		<h2>{% trans %}Updates{% endtrans %}</h2>
-
-		<div class="card">
-			<header class="card-header py-3 px-5 collapsible-header is-collapsed">
-				{# MSG: Label for the YT-DLP update on the updates section #}
-				<h3 class="mb-0">{% trans %}YT-DLP update{% endtrans %}</h3>
-			</header>
-			<div class="card-content collapsible-content">
-				<div class="content">
-					{# MSG: Text explaining why you might want to update yt-dlp. #}
+				<h4 class="mt-5">{% trans %}YT-DLP update{% endtrans %}</h4>
+				{# MSG: Text explaining why you might want to update yt-dlp. #}
 					<p>{% trans %}
 						If downloads or searches stopped working, updating yt-dlp will probably fix it.<br/>
 						The current installed version is: "{{ youtubedl_version }}".
@@ -828,45 +570,19 @@
 							Check the pikaraoke log for errors.
 						{%- endtrans %}
 					</p>
-				</div>
 			</div>
 		</div>
+	</div>
 
-		{# A Pi container still reports as a Pi, but has no raspi-config. #}
-		{% if is_pi and not is_container %}
-
-			{# MSG: Title of the updates section. #}
-			<h2>{% trans %}Other{% endtrans %}</h2>
-
-			<div class="card">
-				<header class="card-header py-3 px-5 collapsible-header is-collapsed">
-					{# MSG: Title for section containing a few other options on the Info page. #}
-					<h3 class="mb-0">{% trans %}Expand Raspberry Pi filesystem{% endtrans %}</h3>
-				</header>
-				<div class="card-content collapsible-content">
-					<div class="content">
-						{# MSG: Explainitory text which explains why you might want to expand the filesystem. #}
-						<p>{% trans -%}
-							If you just installed the pre-built pikaraoke pi image and your SD card is larger than 4GB,
-							you may want to expand the filesystem to utilize the remaining space. You only need to do this once.
-							This will reboot the system.
-						{%- endtrans %}</p>
-						<a id="expand-link"  class="button is-primary is-inverted" href="{{ url_for('admin.expand_fs') }}">
-							{# MSG: Text for button#}
-							{% trans %}Expand Raspberry Pi filesystem{% endtrans %}</a>
-					</div>
-				</div>
-			</div>
-
-		{% endif %}
-
-		{# MSG: Title of the admin section. #}
-		<h2>{% trans %}Admin{% endtrans %}</h2>
-
-		<div class="card">
-			<div class="card-content">
-				<div class="content">
-					{% if admin_password_set %}
+	<div class="card mb-3">
+		<header class="card-header py-3 px-5 collapsible-header is-collapsed">
+			{# MSG: Settings section: the admin and the host password. #}
+			<h3 class="m-0">{% trans %}Passwords{% endtrans %}</h3>
+		</header>
+		<div class="card-content collapsible-content">
+			<div class="content">
+				<h4>{% trans %}Admin{% endtrans %}</h4>
+				{% if admin_password_set %}
 						{# MSG: Explains the admin password field when a password is already set. #}
 						<p>{% trans %}Change the administrator password. Every other device will need to log in again.{% endtrans %}</p>
 					{% else %}
@@ -891,25 +607,12 @@
 								{# MSG: Button which removes the administrator password, making everyone an admin. #}
 								<button class="button is-danger is-outlined">{% trans %}Clear password{% endtrans %}</button>
 							</form>
-							<form action="{{ url_for('admin.logout') }}" method="post">
-								{# MSG: Button which logs the user out of admin mode. #}
-								<button class="button is-primary">{% trans %}Log out{% endtrans %}</button>
-							</form>
 						</div>
 					{% endif %}
-				</div>
-			</div>
-		</div>
-
-		{% if admin_password_set %}
-		{# MSG: Title of the section to set the host password. #}
-		<h2>{% trans %}Host{% endtrans %}</h2>
-
-		<div class="card">
-			<div class="card-content">
-				<div class="content">
-					{# MSG: Explains what the host password is for. #}
-					<p>{% trans %}A second password for whoever leads the evening: queue, player controls and sessions, but no settings, deleting or shutdown.{% endtrans %}</p>
+				{% if admin_password_set %}
+				<h4 class="mt-5">{% trans %}Host{% endtrans %}</h4>
+				{# MSG: Explains what the host password is for. #}
+					<p>{% trans %}A second password for whoever leads the evening: everything under Host, up to switching the machine off, but no settings, passwords or deleting.{% endtrans %}</p>
 					<form action="{{ url_for('admin.set_host_password') }}" method="post">
 						<div class="field has-addons mb-2">
 							<div class="control" style="width: 100%; max-width: 350px">
@@ -926,40 +629,117 @@
 						<button class="button is-danger is-outlined">{% trans %}Clear password{% endtrans %}</button>
 					</form>
 					{% endif %}
-				</div>
+				{% endif %}
 			</div>
 		</div>
-		{% endif %}
+	</div>
 
-		{# MSG: Title of the section on shutting down / turning off the machine running Pikaraoke. #}
-		<h2>{% trans %}Shutdown{% endtrans %}</h2>
-
-		<div class="card">
-			<div class="card-content">
-				<div class="content">
-					<p>
-						{# MSG: Explainitory text which explains why to use the shutdown link. #}
-						{% trans -%}
-							Don't just pull the plug! Always shut down your server properly to avoid data corruption.
-						{%- endtrans %}
-					</p>
-
-					<div class="buttons">
-						{# MSG: Text for button which turns off Pikaraoke for everyone using it at your house. #}
-						<a id="quit-link" class="button is-primary" href="{{ url_for('admin.quit') }}">{% trans %}Quit Pikaraoke{% endtrans %}</a>
-						{# Host power control is meaningless in a container: only "Quit" applies. #}
-						{% if (is_pi or is_linux) and not is_container %}
-							{# MSG: Text for button which reboots the machine running Pikaraoke. #}
-							<a id="restart-link" class="button is-primary" href="{{ url_for('admin.reboot') }}">{% trans %}Reboot System{% endtrans %}</a>
-
-							{# MSG: Text for button which turn soff the machine running Pikaraoke. #}
-							<a id="shutdown-link" class="button is-primary" href="{{ url_for('admin.shutdown') }}">{% trans %}Shutdown System{% endtrans %}</a>
-						{% endif %}
+	<div class="card mb-3">
+		<header class="card-header py-3 px-5 collapsible-header is-collapsed">
+			{# MSG: Settings section: language, versions and load. #}
+			<h3 class="m-0">{% trans %}System{% endtrans %}</h3>
+		</header>
+		<div class="card-content collapsible-content">
+			<div class="content">
+					<div class="user-preference-container is-align-items-center">
+						<div class="select">
+							<select id="pref-language" class="user-preference-input" data-pref="preferred_language" data-start-value="{{ preferred_language }}">
+								{% for lang_code, lang_name in languages.items() %}
+								<option value="{{ lang_code }}" {% if preferred_language == lang_code %}selected{% endif %}>{{ lang_name }}</option>
+								{% endfor %}
+							</select>
+						</div>
+						<label class="label" for="pref-language">{# MSG: Label for language selection dropdown #} {% trans %}Preferred language (requires restart){% endtrans %}
+						</label>
 					</div>
-
-				</div>
+				{% if keep_awake_unsupported %}
+					<p class="is-size-7 has-text-grey">
+						{% if keep_awake_unsupported == "container" %}
+						{# MSG: Shown instead of the keep-awake checkbox when running in a container. #} {% trans %}Keep the server awake: unavailable in a container. Disable sleep on the host.{% endtrans %}
+						{% elif keep_awake_unsupported == "missing_tool" %}
+						{# MSG: Shown instead of the keep-awake checkbox when the required tool is missing. #} {% trans %}Keep the server awake: needs systemd-inhibit (Linux) or caffeinate (macOS).{% endtrans %}
+						{% else %}
+						{# MSG: Shown instead of the keep-awake checkbox on platforms without a wake lock. #} {% trans %}Keep the server awake: not supported on this platform.{% endtrans %}
+						{% endif %}
+					</p>
+					{% else %}
+					<div class="user-preference-container">
+						<input id="pref-keep-awake" type="checkbox" class="user-preference-checkbox checkbox" data-pref="keep_awake" {% if keep_awake == True %}checked{% endif %}>
+						<label class="label" for="pref-keep-awake">{# MSG: Checkbox label which stops the server machine from sleeping #} {% trans %}Keep the server awake while PiKaraoke is running{% endtrans %}
+						</label>
+					</div>
+					{% endif %}
+				<h4 class="mt-5">{% trans %}System Info{% endtrans %}</h4>
+				<ul>
+					{# MSG: The hardware platform  #}
+					<li><u>{% trans %}Platform:{% endtrans %}</u> {{ platform }}</li>
+					{# MSG: The os version  #}
+					<li><u>{% trans %}OS Version:{% endtrans %}</u> {{ os_version }}</li>
+					{# MSG: The version of the program "yt-dlp". #}
+					<li><u>{% trans %}yt-dlp version:{% endtrans %}</u> {{ youtubedl_version }}</li>
+					{# MSG: The version of the program "ffmpeg". #}
+					<li><u>{% trans %}FFmpeg version:{% endtrans %}</u> {{ ffmpeg_version }} {% if not is_transpose_enabled %} (missing lib-rubberband, pitch shift is not supported) {% endif %}</li>
+					{# MSG: The version of Pikaraoke running right now. #}
+					<li><u>{% trans %}Pikaraoke version:{% endtrans %}</u> {{ pikaraoke_version }}</li>
+					</ul>
+				<h4 class="mt-5">{% trans %}System stats{% endtrans %}</h4>
+				<ul>
+					{# MSG: The CPU usage of the computer running Pikaraoke. #}
+					<li>{% trans %}CPU:{% endtrans %} <span id="system-cpu">{% trans %}Loading...{% endtrans %}</span></li>
+					{# MSG: The disk usage of the computer running Pikaraoke. Used by downloaded songs. #}
+					<li>{% trans %}Disk Usage:{% endtrans %} <span id="system-disk">{% trans %}Loading...{% endtrans %}</span></li>
+					{# MSG: The memory (RAM) usage of the computer running Pikaraoke. #}
+					<li>{% trans %}Memory:{% endtrans %} <span id="system-memory">{% trans %}Loading...{% endtrans %}</span></li>
+					</ul>
+				{# MSG: Text for button which turns off Pikaraoke for everyone using it at your house. #}
+					<a id="quit-link" class="button is-primary" href="{{ url_for('admin.quit') }}">{% trans %}Quit Pikaraoke{% endtrans %}</a>
+				{# A Pi container still reports as a Pi, but has no raspi-config. #}
+				{% if is_pi and not is_container %}
+				<h4 class="mt-5">{% trans %}Expand Raspberry Pi filesystem{% endtrans %}</h4>
+				{# MSG: Explainitory text which explains why you might want to expand the filesystem. #}
+						<p>{% trans -%}
+							If you just installed the pre-built pikaraoke pi image and your SD card is larger than 4GB,
+							you may want to expand the filesystem to utilize the remaining space. You only need to do this once.
+							This will reboot the system.
+						{%- endtrans %}</p>
+						<a id="expand-link"  class="button is-primary is-inverted" href="{{ url_for('admin.expand_fs') }}">
+							{# MSG: Text for button#}
+							{% trans %}Expand Raspberry Pi filesystem{% endtrans %}</a>
+				{% endif %}
 			</div>
 		</div>
+	</div>
+
+	<div class="card mb-3">
+		<header class="card-header py-3 px-5 collapsible-header is-collapsed">
+			{# MSG: Settings section with the buttons that delete for good. #}
+			<h3 class="m-0">{% trans %}Delete and reset{% endtrans %}</h3>
+		</header>
+		<div class="card-content collapsible-content">
+			<div class="content">
+				<button id="reset-history-btn" class="button is-danger is-outlined">
+						{# MSG: Button which deletes the entire play history, every session and every play. #}
+						{% trans %}Reset all history{% endtrans %}
+					</button>
+					<p class="is-size-7 has-text-warning mt-3">
+						{# MSG: Help text explaining what Reset all history does. #}
+						{% trans %}Deletes every session and every play on record. This cannot be undone.{% endtrans %}
+					</p>
+				<hr>
+				<div style="margin-top: 20px">
+						{# MSG: Text for the link where the user can clear all user preferences #}
+						<a id="clear-preferences-link" class="button is-danger is-outlined" href="{{ url_for('preferences.clear_preferences') }}">{% trans %}Clear preferences{% endtrans %}</a>
+					</div>
+			</div>
+		</div>
+	</div>
+
+	{% if admin_password_set %}
+	<form action="{{ url_for('admin.logout') }}" method="post" class="mt-5">
+		{# MSG: Button which logs the user out of admin mode. #}
+		<button class="button is-primary">{% trans %}Log out{% endtrans %}</button>
+	</form>
+	{% endif %}
 
 	{% endif %}
 
@@ -971,6 +751,26 @@
 	.user-preference-input {
 		min-width: 80px;
 		margin-right: 8px;
+	}
+	/* Long labels and buttons wrap instead of leaving a phone's screen. */
+	.user-preference-container .label {
+		min-width: 0;
+	}
+	.user-preference-container .select {
+		flex: none;
+		max-width: 55%;
+	}
+	.user-preference-container select {
+		max-width: 100%;
+	}
+	.collapsible-content .button {
+		height: auto;
+		max-width: 100%;
+		white-space: normal;
+	}
+	.collapsible-content .field.has-addons {
+		flex-wrap: wrap;
+		gap: 8px;
 	}
 	.user-preference-container .input {
 		width: 80px;

@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{# Fork addition: a host runs the evening from here, also when no admin is around. #}
+{% block scripts %}
+<style>
+	.evening-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		padding: 0.5rem 0;
+	}
+	.evening-row input[type="checkbox"] {
+		flex: none;
+		width: 1.5rem;
+		height: 1.5rem;
+		accent-color: hsl(141, 71%, 48%);
+	}
+	.evening-row input[type="number"] {
+		flex: none;
+		width: 5rem;
+	}
+</style>
+<script>
+	$(function () {
+		function save(pref, val) {
+			$.post("{{ url_for('preferences.change_preferences') }}", { pref: pref, val: val }).done(function (answer) {
+				showNotification(answer[1], answer[0] ? "is-success" : "is-danger");
+			});
+		}
+		$(".evening-switch").on("change", function () {
+			// Some preferences say what is switched off; the page always asks what is on.
+			const on = this.checked !== (this.dataset.off === "1");
+			save(this.dataset.pref, on ? "True" : "False");
+		});
+		$(".evening-number").on("change", function () {
+			const value = Math.min(Number(this.max), Math.max(0, parseInt(this.value, 10) || 0));
+			this.value = value;
+			save(this.dataset.pref, value / Number(this.dataset.divide || 1));
+		});
+		$(".evening-power").on("click", function () {
+			if (window.confirm(this.dataset.question)) {
+				window.postNavigate(this.dataset.url);
+			}
+		});
+
+		const $sync = $("#sync-library-btn");
+		$sync.on("click", function () {
+			$sync.addClass("is-loading").prop("disabled", true);
+			$.post("{{ url_for('admin.sync_library') }}").fail(function () {
+				$sync.removeClass("is-loading").prop("disabled", false);
+			});
+		});
+		function count() {
+			$.getJSON("{{ url_for('admin.library_stats') }}", function (data) {
+				$("#library-song-count").text(data.song_count);
+			});
+		}
+		count();
+		if (typeof window.socket === "undefined") {
+			window.socket = io({ path: window.pikaraokeConfig.socketioPath });
+		}
+		// Unbound first: SPA navigation re-executes this script.
+		window.socket.off("sync_finished", window.eveningSyncDone);
+		window.eveningSyncDone = function () {
+			if (!document.getElementById("sync-library-btn")) return;
+			$("#sync-library-btn").removeClass("is-loading").prop("disabled", false);
+			count();
+			showNotification({{ _('Library sync complete') | tojson }}, "is-success");
+		};
+		window.socket.on("sync_finished", window.eveningSyncDone);
+	});
+</script>
+{% endblock %}
+
+{% macro switch(pref, on, label, off=False) %}
+<label class="evening-row">
+	<span>{{ label }}</span>
+	<input type="checkbox" class="evening-switch" data-pref="{{ pref }}" data-off="{{ 1 if off else 0 }}" {% if on %}checked{% endif %} />
+</label>
+{% endmacro %}
+
+{% block content %}
+{# MSG: Section of the host's page: how the queue works tonight. #}
+<h3>{% trans %}Rules for the evening{% endtrans %}</h3>
+<label class="evening-row">
+	<span>{% trans %}Songs per person in the queue (0 = no limit){% endtrans %}</span>
+	<input type="number" class="input evening-number" min="0" max="99" data-pref="limit_user_songs_by" value="{{ limit_user_songs_by }}" />
+</label>
+{{ switch("enable_fair_queue", enable_fair_queue, _("Fair queue: everyone takes turns")) }}
+{{ switch("disable_score", show_score, _("Show a score after each song"), off=True) }}
+
+{# MSG: Section of the host's page: what runs on the TV while nobody sings. #}
+<h3 class="mt-5">{% trans %}Between the songs{% endtrans %}</h3>
+{{ switch("disable_bg_video", bg_video, _("Background video"), off=True) }}
+{{ switch("disable_bg_music", bg_music, _("Background music"), off=True) }}
+<label class="evening-row">
+	<span>{% trans %}Volume of the background music (0 to 100){% endtrans %}</span>
+	<input type="number" class="input evening-number" min="0" max="100" step="5" data-pref="bg_music_volume" data-divide="100" value="{{ bg_music_volume }}" />
+</label>
+
+{# MSG: Section of the host's page: how guests reach this website. #}
+<h3 class="mt-5">{% trans %}Invite guests{% endtrans %}</h3>
+<div class="has-text-centered">
+	<img width="220" src="{{ url_for('images.qrcode') }}" alt="" style="image-rendering: pixelated" />
+	<p class="has-text-warning">{{ url }}</p>
+</div>
+
+{# MSG: Section of the host's page about the computer itself. #}
+<h3 class="mt-5">{% trans %}Machine{% endtrans %}</h3>
+<div class="evening-row">
+	<span>{% trans %}Songs in library:{% endtrans %} <strong id="library-song-count">…</strong></span>
+	{# MSG: Button that looks for new song files. #}
+	<button type="button" id="sync-library-btn" class="button is-small">{% trans %}Look for new songs{% endtrans %}</button>
+</div>
+{% if can_switch_off %}
+<p>{% trans %}Switch the machine off here at the end of the evening. Don't just pull the plug.{% endtrans %}</p>
+<div class="buttons">
+	<button type="button" class="button is-danger is-outlined evening-power" data-url="{{ url_for('admin.shutdown') }}" data-question="{{ _('Are you sure you want to shut down?') }}">{% trans %}Switch the machine off{% endtrans %}</button>
+	<button type="button" class="button evening-power" data-url="{{ url_for('admin.reboot') }}" data-question="{{ _('Are you sure you want to reboot?') }}">{% trans %}Restart the machine{% endtrans %}</button>
+</div>
+{% endif %}
+{% if can_log_out %}
+<hr />
+<form action="{{ url_for('admin.logout') }}" method="post">
+	<button class="button is-small">{% trans %}Log out{% endtrans %}</button>
+</form>
+{% endif %}
+{% endblock %}

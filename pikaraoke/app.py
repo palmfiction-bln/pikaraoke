@@ -25,7 +25,13 @@ from pikaraoke.constants import LANGUAGES
 from pikaraoke.lib.admin_auth import AdminAuth
 from pikaraoke.lib.args import parse_pikaraoke_args
 from pikaraoke.lib.browser import Browser
-from pikaraoke.lib.current_app import get_karaoke_instance, is_admin, is_host
+from pikaraoke.lib.current_app import (
+    area,
+    areas,
+    get_karaoke_instance,
+    is_admin,
+    is_host,
+)
 from pikaraoke.lib.ffmpeg import is_ffmpeg_installed
 from pikaraoke.lib.file_resolver import delete_tmp_dir
 from pikaraoke.lib.get_platform import get_platform, has_js_runtime, is_windows
@@ -37,6 +43,7 @@ from pikaraoke.routes.background_music import background_music_bp
 from pikaraoke.routes.batch_song_renamer import batch_song_renamer_bp
 from pikaraoke.routes.charts import charts_bp
 from pikaraoke.routes.controller import controller_bp
+from pikaraoke.routes.evening import evening_bp
 from pikaraoke.routes.favorites import favorites_bp
 from pikaraoke.routes.files import files_bp
 from pikaraoke.routes.home import home_bp
@@ -89,6 +96,8 @@ app.wsgi_app = BasePathMiddleware(app.wsgi_app, args.base_path)
 app.jinja_env.globals.update(
     is_admin=is_admin,
     is_host=is_host,
+    area=area,
+    areas=areas,
     song_request_count=lambda: get_karaoke_instance().song_requests.count(),
     guests_may_search=lambda: get_karaoke_instance().song_requests.is_open(),
     active_session_name=lambda: get_karaoke_instance().play_history.get_current_session_name(),
@@ -136,6 +145,7 @@ _internal_blueprints = [
     favorites_bp,
     charts_bp,
     song_requests_bp,
+    evening_bp,
 ]
 
 for bp in _api_blueprints:

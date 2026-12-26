@@ -5,13 +5,28 @@ from flask import flash, jsonify, redirect, url_for
 from flask_smorest import Blueprint
 from marshmallow import Schema, fields
 
-from pikaraoke.lib.current_app import broadcast_event, get_karaoke_instance, is_admin
+from pikaraoke.lib.current_app import (
+    broadcast_event,
+    get_karaoke_instance,
+    is_admin,
+    is_host,
+)
 from pikaraoke.lib.preference_manager import PreferenceManager
 from pikaraoke.routes.splash import _get_active_score_phrases
 
 _ = flask_babel.gettext
 
 _SCORE_PHRASE_KEYS = {"low_score_phrases", "mid_score_phrases", "high_score_phrases"}
+
+# Fork addition: what belongs to an evening, so a host sets it without the admin.
+HOST_PREFERENCES = {
+    "bg_music_volume",
+    "disable_bg_music",
+    "disable_bg_video",
+    "disable_score",
+    "enable_fair_queue",
+    "limit_user_songs_by",
+}
 
 preferences_bp = Blueprint("preferences", __name__)
 
@@ -28,7 +43,7 @@ class ChangePreferenceForm(Schema):
 def change_preferences(form):
     """Change a user preference setting."""
     k = get_karaoke_instance()
-    if is_admin():
+    if is_admin() or (form["pref"] in HOST_PREFERENCES and is_host()):
         preference = form["pref"]
         val = form["val"]
         success, message = k.preferences.set(preference, val)
