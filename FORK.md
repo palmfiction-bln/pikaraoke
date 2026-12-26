@@ -25,8 +25,19 @@ a **Charts** tab, a **host password**, **marking videos** and **song requests**.
 
 - **Host password** (Settings, only once an admin password is set): for whoever
   leads the evening. The same login field takes either password. A host gets the
-  queue, the player controls and the sessions (start, name, end, export), but not
-  settings, song files, deleting history or shutdown.
+  queue, the player controls, the sessions (start, name, end, export) and the page
+  "Evening and machine", but not settings, song files or deleting history.
+
+- **Areas**: whoever is logged in has buttons Guest, Host and Admin (a host: the first
+  two) at the top of every page. The bar and the menu show only what belongs to the
+  chosen area, and the rights go along: an admin as "Guest" is treated like a guest.
+  The choice is in the session (`area`), never above the login. Guests see no buttons.
+
+- **Evening and machine** (`/evening`, hosts): a host runs an evening without the admin.
+  Songs per person, fair queue, score, background music and video, the QR code, looking
+  for new songs, restart and shutdown. The preferences a host may change are
+  `HOST_PREFERENCES` in `routes/preferences.py`; these controls are no longer on the
+  settings page, which is grouped by topic and for admins only.
 
 - The player controls (`/skip`, `/pause`, `/volume` ...) now refuse everyone but
   hosts and admins. Upstream only hides the buttons. Without an admin password
@@ -74,6 +85,9 @@ a **Charts** tab, a **host password**, **marking videos** and **song requests**.
 - host password: `lib/admin_auth.py`, `is_host()` in `lib/current_app.py`, the
   gates in `routes/` (admin, controller, home, info, queue, sessions,
   sessions_api) and their templates, `tests/unit/test_host_password.py`
+- areas: `area()`, `areas()` in `lib/current_app.py`, `/area/<name>` in
+  `routes/admin.py`, the bar and menu in `templates/base.html`; `routes/evening.py`,
+  `templates/evening.html`, the grouping in `templates/info.html`
 - marking videos: `lib/marks.py`, `tests/unit/test_marks.py`, the routes
   `/mark/...` in `routes/controller.py`, the buttons in `templates/home.html`,
   `hide()` in `lib/song_list.py`, `songs` in `lib/song_manager.py`, the check in

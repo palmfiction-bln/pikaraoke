@@ -41,7 +41,7 @@ def info():
         "info.html",
         site_title=site_name,
         # MSG: Title of the settings and system information page.
-        title=_("Settings"),
+        title=_("Settings") if is_admin() else _("Log in"),
         url=url,
         admin=is_admin(),
         admin_password_set=get_admin_auth().is_password_set(),

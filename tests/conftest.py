@@ -64,6 +64,8 @@ def make_route_app(blueprint, linked_endpoints):
         url_escape=quote,
         is_admin=lambda: False,
         is_host=lambda: False,
+        area=lambda: "guest",
+        areas=lambda: ("guest",),
         song_request_count=lambda: 0,
         guests_may_search=lambda: True,
         has_active_session=lambda: False,

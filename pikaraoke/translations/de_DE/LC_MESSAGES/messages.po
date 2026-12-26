@@ -1357,7 +1357,7 @@ msgstr "und starten Sie PiKaraoke neu."
 #. Title text for the Score Phrases section of preferences
 #: templates/info.html:592
 msgid "Score phrases"
-msgstr "Bewerten Sie Phrasen"
+msgstr "Sprüche zur Punktzahl"
 
 # auto-translated
 #. Help text explaining how to add phrases
@@ -2547,3 +2547,87 @@ msgstr "Weniger"
 
 msgid "More"
 msgstr "Mehr"
+
+msgid "Screen"
+msgstr "Bildschirm"
+
+msgid "Sound and playback"
+msgstr "Ton und Wiedergabe"
+
+msgid "Library and downloads"
+msgstr "Bibliothek und Downloads"
+
+msgid "Passwords"
+msgstr "Passwörter"
+
+msgid "System"
+msgstr "System"
+
+msgid "Delete and reset"
+msgstr "Löschen und Zurücksetzen"
+
+msgid "For hosts and admins"
+msgstr "Für Hosts und Admins"
+
+msgid "You are logged in on this phone. Choose above what you want to see."
+msgstr "Du bist auf diesem Handy angemeldet. Wähl oben aus, was du sehen möchtest."
+
+msgid "Evening and machine"
+msgstr "Abend und Gerät"
+
+msgid "Guest"
+msgstr "Gast"
+
+msgid "Log in"
+msgstr "Anmelden"
+
+msgid "Show as"
+msgstr "Ansicht"
+
+msgid "Invite guests"
+msgstr "Gäste einladen"
+
+msgid "Machine"
+msgstr "Gerät"
+
+msgid "Background music"
+msgstr "Hintergrundmusik"
+
+msgid "Background video"
+msgstr "Hintergrundvideo"
+
+msgid "Between the songs"
+msgstr "Zwischen den Liedern"
+
+msgid "Rules for the evening"
+msgstr "Regeln für den Abend"
+
+msgid "Songs per person in the queue (0 = no limit)"
+msgstr "Lieder pro Person in der Warteschlange (0 = unbegrenzt)"
+
+msgid "Fair queue: everyone takes turns"
+msgstr "Faire Warteschlange: alle kommen abwechselnd dran"
+
+msgid "Show a score after each song"
+msgstr "Nach jedem Lied Punkte anzeigen"
+
+msgid "Volume of the background music (0 to 100)"
+msgstr "Lautstärke der Hintergrundmusik (0 bis 100)"
+
+msgid "Look for new songs"
+msgstr "Neue Lieder einlesen"
+
+msgid "Switch the machine off here at the end of the evening. Don't just pull the plug."
+msgstr "Schalte das Gerät am Ende des Abends hier aus. Zieh nicht einfach den Stecker."
+
+msgid "Switch the machine off"
+msgstr "Gerät ausschalten"
+
+msgid "Restart the machine"
+msgstr "Gerät neu starten"
+
+msgid "A second password for whoever leads the evening: everything under Host, up to switching the machine off, but no settings, passwords or deleting."
+msgstr "Ein zweites Passwort für alle, die den Abend leiten: alles unter „Host“ bis zum Ausschalten des Geräts, aber keine Einstellungen, keine Passwörter und kein Löschen."
+
+msgid "Save phrases"
+msgstr "Sprüche speichern"
