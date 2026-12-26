@@ -2523,3 +2523,27 @@ msgstr "Aus welcher Liste"
 
 msgid "Add songs"
 msgstr "Hinzufügen"
+
+msgid "The host has switched off adding new songs. Pick one from the charts or the songs."
+msgstr "Der Host hat das Hinzufügen neuer Lieder abgeschaltet. Such dir eins aus den Charts oder den Liedern aus."
+
+msgid "Guests may ask for new songs"
+msgstr "Gäste dürfen neue Lieder wünschen"
+
+msgid "On: guests can search YouTube, and you approve each song."
+msgstr "An: Gäste können auf YouTube suchen, und du gibst jedes Lied frei."
+
+msgid "Off: guests only see the songs that are already here."
+msgstr "Aus: Gäste sehen nur die Lieder, die schon da sind."
+
+msgid "Switch off"
+msgstr "Abschalten"
+
+msgid "Switch on"
+msgstr "Einschalten"
+
+msgid "Fewer"
+msgstr "Weniger"
+
+msgid "More"
+msgstr "Mehr"

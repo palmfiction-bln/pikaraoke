@@ -569,24 +569,24 @@
 <div class="box has-background-black-bis" style="max-width: 500px">
 	{# MSG: Title of the box on the queue page that adds random songs. #}
 	<h4>{% trans %}Add random songs{% endtrans %}</h4>
-	<div class="is-flex" style="gap: 0.75rem">
-		<div style="flex: none; width: 4.5rem">
-			{# MSG: Label of the field for how many random songs to add. #}
-			<label class="is-size-7" for="randomNumberInput">{% trans %}How many{% endtrans %}</label>
-			<input id="randomNumberInput" class="input has-text-centered" inputmode="numeric" pattern="\d*" maxlength="2" value="3" />
-		</div>
-		<div style="flex: 1; min-width: 0">
-			{# MSG: Label of the choice between all songs and a favorites list. #}
-			<label class="is-size-7" for="randomListInput">{% trans %}From which list{% endtrans %}</label>
-			<div class="select is-fullwidth">
-				<select id="randomListInput">
-					<option value="">{% trans %}All songs{% endtrans %}</option>
-					{% for entry in favorites_lists %}
-					<option value="{{ entry.id }}">{{ _('Favorites: %(name)s', name=entry.name) }}</option>
-					{% endfor %}
-				</select>
-			</div>
-		</div>
+	{# MSG: Label of the field for how many random songs to add. #}
+	<label for="randomNumberInput">{% trans %}How many{% endtrans %}</label>
+	<div class="is-flex mt-1 mb-4" style="gap: 0.5rem">
+		{# MSG: Accessible name of the minus button next to the number of songs. #}
+		<button type="button" class="button random-step" data-step="-1" style="width: 3.5rem" aria-label="{{ _('Fewer') }}">−</button>
+		<input id="randomNumberInput" class="input has-text-centered" style="flex: 1; min-width: 0" inputmode="numeric" pattern="\d*" maxlength="2" value="3" />
+		{# MSG: Accessible name of the plus button next to the number of songs. #}
+		<button type="button" class="button random-step" data-step="1" style="width: 3.5rem" aria-label="{{ _('More') }}">+</button>
+	</div>
+	{# MSG: Label of the choice between all songs and a favorites list. #}
+	<label for="randomListInput">{% trans %}From which list{% endtrans %}</label>
+	<div class="select is-fullwidth mt-1">
+		<select id="randomListInput">
+			<option value="">{% trans %}All songs{% endtrans %}</option>
+			{% for entry in favorites_lists %}
+			<option value="{{ entry.id }}">{{ _('Favorites: %(name)s', name=entry.name) }}</option>
+			{% endfor %}
+		</select>
 	</div>
 	<button type="button" class="button is-success is-fullwidth add-random mt-4">
 		<i class="icon icon-plus-circled mr-1"></i>{% trans %}Add songs{% endtrans %}

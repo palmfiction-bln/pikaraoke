@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import flask_babel
-from flask import jsonify, render_template, request
+from flask import flash, jsonify, redirect, render_template, request, url_for
 from flask_smorest import Blueprint
 from marshmallow import Schema, fields
 
@@ -40,6 +40,23 @@ class DownloadBody(Schema):
     queue = fields.Boolean(
         load_default=False, metadata={"description": "Whether to queue the song after download"}
     )
+
+
+@search_bp.before_request
+def require_open_search():
+    """Fork addition: a host can switch the YouTube search off for guests."""
+    if get_karaoke_instance().song_requests.is_open() or is_host():
+        return None
+    # MSG: Shown to a guest when the host has switched off adding songs from YouTube.
+    message = _(
+        "The host has switched off adding new songs. Pick one from the charts or the songs."
+    )
+    if request.endpoint == "search.search":
+        flash(message, "is-warning")
+        return redirect(url_for("files.browse"))
+    if request.endpoint == "search.download":
+        return jsonify({"status": "closed", "message": message})
+    return jsonify({"error": message}), 403
 
 
 @search_bp.route("/search", methods=["GET"])

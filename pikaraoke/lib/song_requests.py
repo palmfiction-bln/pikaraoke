@@ -32,25 +32,28 @@ def youtube_url(youtube_id: str) -> str:
     return f"https://www.youtube.com/watch?v={youtube_id}"
 
 
-def _load(path: Path) -> dict[str, dict[str, dict]]:
-    """Both lists by YouTube id, oldest first. Malformed entries are skipped."""
+def _load(path: Path) -> tuple[dict[str, dict[str, dict]], bool]:
+    """Both lists by YouTube id, oldest first, and whether guests may ask.
+    Malformed entries are skipped."""
     lists: dict[str, dict[str, dict]] = {PENDING: {}, REJECTED: {}}
     try:
         data = json.loads(path.read_text("utf-8"))
     except FileNotFoundError:
-        return lists
+        return lists, True
     except (OSError, ValueError) as error:
         logging.error("Could not read the song requests %s: %s", path, error)
-        return lists
+        return lists, True
+    if not isinstance(data, dict):
+        return lists, True
     for name, entries in lists.items():
-        found = data.get(name) if isinstance(data, dict) else None
+        found = data.get(name)
         for entry in found if isinstance(found, list) else []:
             if isinstance(entry, dict) and _YOUTUBE_ID.fullmatch(str(entry.get("id"))):
                 entries[entry["id"]] = {
                     "id": entry["id"],
                     **{key: str(entry.get(key) or "") for key in ("title", "user", "at")},
                 }
-    return lists
+    return lists, data.get("open") is not False
 
 
 class SongRequests:
@@ -59,7 +62,18 @@ class SongRequests:
     def __init__(self, path: Path) -> None:
         self._path = path
         self._lock = threading.Lock()
-        self._lists = _load(path)
+        self._lists, self._open = _load(path)
+
+    def is_open(self) -> bool:
+        """Whether guests may search YouTube and ask for songs."""
+        with self._lock:
+            return self._open
+
+    def set_open(self, is_open: bool) -> None:
+        """A host switches the guests' search on or off."""
+        with self._lock:
+            self._open = is_open
+            self._save()
 
     def status(self, youtube_id: str) -> str | None:
         """PENDING, REJECTED or None."""
@@ -126,7 +140,8 @@ class SongRequests:
             return True
 
     def _save(self) -> None:
-        data = {name: list(entries.values()) for name, entries in self._lists.items()}
+        data: dict = {name: list(entries.values()) for name, entries in self._lists.items()}
+        data["open"] = self._open
         temporary = self._path.with_name(f".{self._path.name}.tmp")
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)

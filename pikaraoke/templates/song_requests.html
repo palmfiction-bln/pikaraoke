@@ -51,6 +51,17 @@
 {% endmacro %}
 
 {% block content %}
+<form method="post" action="{{ url_for('song_requests.switch_guests') }}" class="box has-background-black-bis" style="max-width: 500px">
+	{# MSG: Title of the switch that lets guests add songs from YouTube. #}
+	<h4>{% trans %}Guests may ask for new songs{% endtrans %}</h4>
+	{% if open_for_guests %}
+	<p>{% trans %}On: guests can search YouTube, and you approve each song.{% endtrans %}</p>
+	<button class="button is-danger is-outlined is-fullwidth" name="open" value="0">{% trans %}Switch off{% endtrans %}</button>
+	{% else %}
+	<p>{% trans %}Off: guests only see the songs that are already here.{% endtrans %}</p>
+	<button class="button is-success is-fullwidth" name="open" value="1">{% trans %}Switch on{% endtrans %}</button>
+	{% endif %}
+</form>
 <div id="song-requests">
 	{% for song in pending %}
 	<div class="request-row">

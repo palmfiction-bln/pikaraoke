@@ -473,12 +473,6 @@
           {# MSG: Navigation link for the page listing songs already on this machine. #}
           <span>{% trans %}Songs{% endtrans %}</span>
         </a>
-        <a id="search" class="navbar-item" href="{{ url_for('search.search') }}"
-          aria-label="{% trans %}Add New{% endtrans %}">
-          <i class="icon icon-plus-circled"></i>
-          {# MSG: Navigation link for the page used to get new songs into the library. #}
-          <span>{% trans %}Add New{% endtrans %}</span>
-        </a>
         <a id="charts" class="navbar-item" href="{{ url_for('charts.charts') }}"
           aria-label="{% trans %}Charts{% endtrans %}">
           <i class="icon nav-emoji" aria-hidden="true">🏆</i>
@@ -514,16 +508,20 @@
                  room came for: the stats and the log, open to every device.
                  Below it is running the machine and running the night. -->
             <div class="navbar-dropdown is-right">
-              <a id="rankings" class="navbar-item" href="{{ url_for('sessions.rankings') }}">
-                <i class="icon icon-th-list-outline"></i>
-                {# MSG: Dropdown link to the most-played songs and most active singers. #}
-                <span>{% trans %}Rankings{% endtrans %}</span>
-              </a>
               <a id="history" class="navbar-item" href="{{ url_for('sessions.history') }}">
                 <i class="icon icon-list-alt"></i>
                 {# MSG: Dropdown link to the log of everything that has been sung. #}
                 <span>{% trans %}Play History{% endtrans %}</span>
               </a>
+              {# Fork addition: in the menu instead of the bar, so guests look at the
+                 charts and the songs first. A host can switch it off for them. #}
+              {% if is_host() or guests_may_search() %}
+              <a id="search" class="navbar-item" href="{{ url_for('search.search') }}">
+                <i class="icon icon-plus-circled"></i>
+                {# MSG: Navigation link for the page used to get new songs into the library. #}
+                <span>{% trans %}Add New{% endtrans %}</span>
+              </a>
+              {% endif %}
               <hr class="navbar-divider">
               {% if is_host() %}
               <a id="requests" class="navbar-item" href="{{ url_for('song_requests.song_requests') }}">

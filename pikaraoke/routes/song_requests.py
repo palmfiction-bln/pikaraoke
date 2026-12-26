@@ -44,7 +44,15 @@ def song_requests():
         pending=store.pending(),
         rejected=store.rejected(),
         youtube_url=youtube_url,
+        open_for_guests=store.is_open(),
     )
+
+
+@song_requests_bp.route("/requests/guests", methods=["POST"])
+def switch_guests():
+    """Switch the YouTube search for guests on or off."""
+    get_karaoke_instance().song_requests.set_open(request.form.get("open") == "1")
+    return redirect(url_for("song_requests.song_requests"))
 
 
 @song_requests_bp.route("/requests/<youtube_id>/approve", methods=["POST"])

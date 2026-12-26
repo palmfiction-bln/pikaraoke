@@ -90,6 +90,7 @@ app.jinja_env.globals.update(
     is_admin=is_admin,
     is_host=is_host,
     song_request_count=lambda: get_karaoke_instance().song_requests.count(),
+    guests_may_search=lambda: get_karaoke_instance().song_requests.is_open(),
     active_session_name=lambda: get_karaoke_instance().play_history.get_current_session_name(),
     has_active_session=lambda: get_karaoke_instance().play_history.has_active_session(),
 )
