@@ -73,9 +73,10 @@ def _login(client, password):
 
 
 CONTROLS = ["/skip", "/pause", "/restart", "/vol_up", "/vol_down", "/volume/0.5", "/transpose/1"]
+MARKS = ["/mark/bad", "/mark/better"]
 
 
-@pytest.mark.parametrize("path", CONTROLS)
+@pytest.mark.parametrize("path", CONTROLS + MARKS)
 def test_guests_cannot_reach_the_player_controls(client, karaoke, path):
     assert client.post(path).status_code == 403
 

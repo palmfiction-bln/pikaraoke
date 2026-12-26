@@ -29,6 +29,7 @@ from pikaraoke.lib.get_platform import (
 from pikaraoke.lib.karaoke_database import KaraokeDatabase
 from pikaraoke.lib.keep_awake import KeepAwake
 from pikaraoke.lib.library_scanner import LibraryScanner, ScanResult
+from pikaraoke.lib.marks import MarkStore, blocked_file, marks_dir
 from pikaraoke.lib.network import get_ip
 from pikaraoke.lib.play_history_manager import PlayHistoryManager
 from pikaraoke.lib.playback_controller import PlaybackController
@@ -230,12 +231,14 @@ class Karaoke:
 
         # Initialize database, scanner, and song manager (startup runs at end of __init__)
         self.db = KaraokeDatabase()
+        self.marks = MarkStore(marks_dir(), blocked_file())
         self.song_manager = SongManager(
             self.download_path,
             db=self.db,
             events=self.events,
             # Preference attributes are set on self by PreferenceManager.load().
             get_title_tidy=lambda: self.enable_title_tidy,  # pylint: disable=no-member
+            marks=self.marks,
         )
         self._scanner = LibraryScanner(self.db)
         self._sync_lock = threading.Lock()
@@ -294,6 +297,7 @@ class Karaoke:
             get_now_playing_user=lambda: self.playback_controller.now_playing_user,
             filename_from_path=self.song_manager.display_name_from_path,
             get_available_songs=lambda: self.song_manager.songs,
+            is_blocked=self.marks.is_blocked,
             # Bound late: play history is built below.
             get_turns_taken=lambda: self.play_history.get_turns_taken(),
         )

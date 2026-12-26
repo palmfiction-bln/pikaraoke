@@ -14,8 +14,11 @@
 		});
 	}
 
+	var shownSong = null;
+
 	function handleNowPlaying(np) {
 		console.log(np);
+		shownSong = np.now_playing;
 		if (np.now_playing) {
 			var nowPlayingHtml = `<p style="margin-bottom: 5px">${np.now_playing}</p>
           <p class="has-text-success" style="margin-bottom: 5px"><i class="icon icon-mic-1" title="Current singer"></i>${np.now_playing_user}</p>`;
@@ -136,6 +139,30 @@
 			if (r) {
 				$.post(window.pikaraokeConfig.basePath + "/skip");
 			}
+		});
+
+		// {# Fork addition: mark the video of the song on screen. #}
+		function markVideo(verdict, question) {
+			var song = shownSong;
+			if (!song || !confirm(question + "\n\n" + song)) {
+				return;
+			}
+			$.post(window.pikaraokeConfig.basePath + "/mark/" + verdict, { song: song })
+				.done(function (answer) {
+					showNotification(answer.message, "is-success", 5000);
+				})
+				.fail(function (xhr) {
+					var answer = xhr.responseJSON || {};
+					showNotification(answer.message || {{ _("That did not work.") | tojson }}, "is-danger", 5000);
+				});
+		}
+
+		$("#mark-better").click(function () {
+			markVideo("better", {{ _("Search a better version, for example with backing vocals? This one stays until then.") | tojson }});
+		});
+
+		$("#mark-bad").click(function () {
+			markVideo("bad", {{ _("Skip now and never play this video again? Another version will be searched.") | tojson }});
 		});
 
 		$("#semitones-info").click(function () {
@@ -273,6 +300,14 @@
 			/>
 			<i id="vol-up" class="icon icon-volume-up"></i>
 		</div>
+	</div>
+	<div class="buttons mt-4 mb-0">
+		<button type="button" id="mark-better" class="button is-small is-warning is-outlined">
+			{% trans %}Better version wanted{% endtrans %}
+		</button>
+		<button type="button" id="mark-bad" class="button is-small is-danger is-outlined">
+			{% trans %}Bad version: skip and block{% endtrans %}
+		</button>
 	</div>
 	<hr />
 

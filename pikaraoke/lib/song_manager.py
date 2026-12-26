@@ -8,6 +8,7 @@ from collections.abc import Callable
 from pikaraoke.lib.events import EventSystem
 from pikaraoke.lib.karaoke_database import KaraokeDatabase
 from pikaraoke.lib.library_scanner import build_song_record
+from pikaraoke.lib.marks import MarkStore, video_id
 from pikaraoke.lib.metadata_parser import (
     regex_tidy,
     remove_accents,
@@ -63,9 +64,12 @@ class SongManager:
         db: KaraokeDatabase,
         events: EventSystem,
         get_title_tidy: Callable[[], bool] | None = None,
+        marks: MarkStore | None = None,
     ) -> None:
         self.download_path = download_path
-        self.songs = SongList()
+        self._songs = SongList()
+        self._marks = marks
+        self._blocked: frozenset[str] = frozenset()
         self._db = db
         self._events = events
         self._get_title_tidy = get_title_tidy
@@ -75,6 +79,15 @@ class SongManager:
         self._folders_version: int | None = None
         self._initials: dict[str | None, set[str]] = {}  # scope -> alpha-bar keys present
         self._initials_version: int | None = None
+
+    @property
+    def songs(self) -> SongList:
+        """The library, without the videos a host marked as bad (fork addition)."""
+        blocked = self._marks.blocked() if self._marks else frozenset()
+        if blocked != self._blocked:
+            self._blocked = blocked
+            self._songs.hide((lambda path: video_id(path) in blocked) if blocked else None)
+        return self._songs
 
     @staticmethod
     def filename_from_path(

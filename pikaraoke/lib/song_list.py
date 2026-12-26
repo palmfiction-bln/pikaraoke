@@ -4,7 +4,7 @@ import logging
 import os
 import threading
 import unicodedata
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 
 class SongList:
@@ -38,6 +38,8 @@ class SongList:
         """
         self._songs: set[str] = set()
         self._sorted_cache: list[str] | None = None
+        self._is_hidden: Callable[[str], bool] | None = None
+        self._visible_cache: set[str] | None = None
         self._sort_key = sort_key or (lambda f: self._normalize_sort_key(f))
         self._lock = threading.Lock()
         self._version = 0
@@ -56,7 +58,26 @@ class SongList:
     def _invalidate_cache(self) -> None:
         """Mark the sorted cache as stale and signal the change to observers."""
         self._sorted_cache = None
+        self._visible_cache = None
         self._version += 1
+
+    def hide(self, is_hidden: Callable[[str], bool] | None) -> None:
+        """Leave out songs without forgetting them (fork addition).
+
+        A hidden song is on disk and stays known, but no list, search, count or
+        membership check shows it. Call again whenever the answer may change.
+        """
+        with self._lock:
+            self._is_hidden = is_hidden
+            self._invalidate_cache()
+
+    def _visible(self) -> set[str]:
+        """The songs that are not hidden."""
+        if self._is_hidden is None:
+            return self._songs
+        if self._visible_cache is None:
+            self._visible_cache = {s for s in self._songs if not self._is_hidden(s)}
+        return self._visible_cache
 
     @property
     def version(self) -> int:
@@ -67,7 +88,7 @@ class SongList:
     def _ensure_sorted(self) -> list[str]:
         """Ensure the sorted cache is up to date and return it."""
         if self._sorted_cache is None:
-            self._sorted_cache = sorted(self._songs, key=self._sort_key)
+            self._sorted_cache = sorted(self._visible(), key=self._sort_key)
         return self._sorted_cache
 
     def add(self, song_path: str) -> None:
@@ -170,12 +191,12 @@ class SongList:
     def __contains__(self, song_path: str) -> bool:
         """Check if a song is in the list. O(1) average."""
         with self._lock:
-            return song_path in self._songs
+            return song_path in self._visible()
 
     def __len__(self) -> int:
         """Return the number of songs. O(1)."""
         with self._lock:
-            return len(self._songs)
+            return len(self._visible())
 
     def __iter__(self) -> Iterator[str]:
         """Iterate over songs in sorted order. Returns iterator over a snapshot."""
@@ -190,4 +211,4 @@ class SongList:
     def __bool__(self) -> bool:
         """Return True if there are any songs."""
         with self._lock:
-            return bool(self._songs)
+            return bool(self._visible())

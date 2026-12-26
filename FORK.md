@@ -1,8 +1,8 @@
 # BigCity Nights fork
 
 This fork of [PiKaraoke](https://github.com/vicwomg/pikaraoke) (GPL-3.0, like
-the original) adds three things for a private karaoke circle: a **Favorites** tab,
-a **Charts** tab and a **host password**. Everything else is upstream PiKaraoke.
+the original) adds four things for a private karaoke circle: a **Favorites** tab,
+a **Charts** tab, a **host password** and **marking videos**. Everything else is upstream PiKaraoke.
 
 - Branch `bcn` holds the fork: an upstream release tag plus the additions.
   `master` mirrors upstream and is not used.
@@ -32,6 +32,15 @@ a **Charts** tab and a **host password**. Everything else is upstream PiKaraoke.
   hosts and admins. Upstream only hides the buttons. Without an admin password
   everyone is an admin, as upstream.
 
+- **Marking videos** (player control, hosts and admins only): "Better version
+  wanted" keeps the song and asks the website for a better one, for example with
+  backing vocals. "Bad version" skips it and hides the video from every list, the
+  search and the random queue; it cannot be queued either. The video file stays on
+  disk. Works without internet: each mark is a file in
+  `~/.local/share/karaoke-sync/marks/` (`PIKARAOKE_MARKS_DIR`) until the NUC sync
+  has sent it; the sync writes the blocked videos to `blocked.json` next to it
+  (`PIKARAOKE_BLOCKED_FILE`).
+
 ## Files of the fork
 
 - `pikaraoke/lib/favorites.py`: reading the file, codes, the wrong-code limit
@@ -43,6 +52,10 @@ a **Charts** tab and a **host password**. Everything else is upstream PiKaraoke.
 - host password: `lib/admin_auth.py`, `is_host()` in `lib/current_app.py`, the
   gates in `routes/` (admin, controller, home, info, queue, sessions,
   sessions_api) and their templates, `tests/unit/test_host_password.py`
+- marking videos: `lib/marks.py`, `tests/unit/test_marks.py`, the routes
+  `/mark/...` in `routes/controller.py`, the buttons in `templates/home.html`,
+  `hide()` in `lib/song_list.py`, `songs` in `lib/song_manager.py`, the check in
+  `QueueManager.enqueue`, the wiring in `karaoke.py`
 - small hooks: the nav link in `templates/base.html`, the blueprint in
   `app.py`, the endpoint in `tests/conftest.py`, German texts at the end of
   `translations/de_DE/LC_MESSAGES/messages.po`
