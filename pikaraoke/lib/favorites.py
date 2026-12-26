@@ -4,7 +4,9 @@ The website lets each member collect favorites before a party. The karaoke
 project's NUC sync (nuc-sync/karaoke_sync.py) fetches all lists while the NUC has
 internet and writes them to one JSON file, keyed by the sha256 of each member's
 8-digit party code. At the party, without internet, a phone unlocks its own list
-by typing that code once. Nothing here talks to the network.
+by typing that code once. Hosts see the lists of everyone with an account; the list of
+a guest (the wishes of an event) appears once a host has typed its code. Nothing here
+talks to the network.
 """
 
 import hashlib
@@ -19,6 +21,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 
 DEFAULT_FILE = Path.home() / ".local" / "share" / "karaoke-sync" / "favorites.json"
+DEFAULT_GUESTS_FILE = DEFAULT_FILE.with_name("guest-lists.json")
 
 _CODE = re.compile(r"^\d{8}$")
 _HASH = re.compile(r"^[0-9a-f]{64}$")
@@ -27,6 +30,11 @@ _HASH = re.compile(r"^[0-9a-f]{64}$")
 def favorites_file() -> Path:
     """Where the NUC sync writes the lists; an environment variable can move it."""
     return Path(os.environ.get("PIKARAOKE_FAVORITES_FILE") or DEFAULT_FILE)
+
+
+def guests_file() -> Path:
+    """Which guests' lists the hosts have added on this machine."""
+    return Path(os.environ.get("PIKARAOKE_GUEST_LISTS_FILE") or DEFAULT_GUESTS_FILE)
 
 
 def code_hash(code: str) -> str | None:
@@ -69,7 +77,7 @@ def parse_lists(data: object) -> dict[str, dict]:
         if not isinstance(songs, list):
             continue
         valid = [s for s in (_valid_song(song) for song in songs) if s is not None]
-        lists[code] = {"name": name, "songs": valid}
+        lists[code] = {"name": name, "songs": valid, "guest": entry.get("guest") is True}
     return lists
 
 
@@ -101,6 +109,55 @@ class FavoritesStore:
         if not key:
             return None
         return self.lists().get(key)
+
+
+class GuestLists:
+    """The guests' lists hosts have opened with a code, kept for all hosts."""
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+        self._lock = threading.Lock()
+        self._keys: set[str] = set()
+        try:
+            data = json.loads(path.read_text("utf-8"))
+        except FileNotFoundError:
+            data = []
+        except (OSError, ValueError) as error:
+            logging.error("Could not read the guests' lists %s: %s", path, error)
+            data = []
+        if isinstance(data, list):
+            self._keys = {key for key in data if isinstance(key, str) and _HASH.match(key)}
+
+    def __contains__(self, key: str) -> bool:
+        with self._lock:
+            return key in self._keys
+
+    def add(self, key: str) -> None:
+        """Remember a list."""
+        with self._lock:
+            self._keys.add(key)
+            self._save()
+
+    def remove(self, key: str) -> None:
+        """Forget a list; its code opens it again."""
+        with self._lock:
+            self._keys.discard(key)
+            self._save()
+
+    def _save(self) -> None:
+        temporary = self._path.with_name(f".{self._path.name}.tmp")
+        try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            temporary.write_text(json.dumps(sorted(self._keys)), "utf-8")
+            os.replace(temporary, self._path)
+        except OSError as error:
+            logging.error("Could not store the guests' lists: %s", error)
+
+
+def lists_for_hosts(lists: dict[str, dict], added: GuestLists) -> dict[str, dict]:
+    """What a host may open: members' lists, and guests' lists added by code."""
+    found = {key: entry for key, entry in lists.items() if not entry["guest"] or key in added}
+    return dict(sorted(found.items(), key=lambda item: item[1]["name"].casefold()))
 
 
 class WrongCodeLimit:

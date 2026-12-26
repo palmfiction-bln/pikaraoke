@@ -143,6 +143,7 @@ def app(favorites_path, karaoke):
         patch("pikaraoke.routes.favorites.get_karaoke_instance", return_value=karaoke),
         patch("pikaraoke.routes.favorites.get_site_name", return_value="PiKaraoke"),
         patch("pikaraoke.routes.favorites.is_admin", return_value=False),
+        patch("pikaraoke.routes.favorites.is_host", return_value=False),
         patch("pikaraoke.routes.favorites.broadcast_event"),
     ):
         yield app

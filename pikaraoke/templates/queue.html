@@ -570,6 +570,22 @@
 			><i class="icon icon-plus-circled is-size-5 mr-1"></i></a>
 			{% trans %}Add <input id="randomNumberInput" class="input mx-2 p-2" pattern="\d*" maxlength="2" value="3" min="1" max="99" style="width: 42px" /> random songs{% endtrans %}
 	</div>
+	{# Fork addition: draw from someone's favorites; the songs run under that name. #}
+	<div class="is-flex is-align-items-center">
+		<label for="randomListInput" class="mr-2">{% trans %}from{% endtrans %}</label>
+		<div class="select" style="max-width: 15rem">
+			<select id="randomListInput" style="max-width: 100%">
+				<option value="">{% trans %}All songs{% endtrans %}</option>
+				{% for entry in favorites_lists %}
+				<option value="{{ entry.id }}">{{ _('Favorites: %(name)s', name=entry.name) }}</option>
+				{% endfor %}
+			</select>
+		</div>
+	</div>
+	<div class="is-size-7" style="flex-basis: 100%">
+		{# MSG: Link on the queue page to the form where a host adds a guest's favorites list. #}
+		<a href="{{ url_for('favorites.favorites') }}">{% trans %}Add a guest's list by code{% endtrans %}</a>
+	</div>
 	<div>
 		<a class="button is-danger is-outlined confirm-clear" href="{{ request.script_root }}/queue/edit?action=clear">
 		<i class="icon icon-trash-empty mr-1"></i>{% trans %}Clear all{% endtrans %}</a>

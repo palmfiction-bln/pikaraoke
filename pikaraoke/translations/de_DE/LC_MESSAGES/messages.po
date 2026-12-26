@@ -2468,3 +2468,46 @@ msgstr "Abgelehnt"
 
 msgid "Allow again"
 msgstr "Wieder erlauben"
+
+# Fork addition (hosts draw from favorites lists).
+#, python-format
+msgid "List added: %s"
+msgstr "Liste hinzugefügt: %s"
+
+msgid "All lists"
+msgstr "Alle Listen"
+
+msgid "Remove this guest's list"
+msgstr "Liste dieses Gastes entfernen"
+
+msgid "Everyone's lists (hosts only)"
+msgstr "Alle Listen (nur für Hosts)"
+
+msgid "A guest without an account? Type the code from their page once."
+msgstr "Ein Gast ohne Konto? Gib einmal den Code von seiner Seite ein."
+
+msgid "Code of the guest"
+msgstr "Code des Gastes"
+
+msgid "Add list"
+msgstr "Liste hinzufügen"
+
+msgid "This list is gone. Reload the page."
+msgstr "Diese Liste gibt es nicht mehr. Lade die Seite neu."
+
+#, python-format
+msgid "%(added)s of %(amount)s songs added from the list of %(name)s."
+msgstr "%(added)s von %(amount)s Liedern aus der Liste von %(name)s hinzugefügt."
+
+msgid "There are no more songs to add right now."
+msgstr "Mehr passende Lieder gibt es gerade nicht."
+
+msgid "from"
+msgstr "aus"
+
+#, python-format
+msgid "Favorites: %(name)s"
+msgstr "Favoriten: %(name)s"
+
+msgid "Add a guest's list by code"
+msgstr "Liste eines Gastes per Code hinzufügen"

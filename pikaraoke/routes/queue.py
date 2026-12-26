@@ -6,7 +6,7 @@ import json
 from urllib.parse import unquote
 
 import flask_babel
-from flask import flash, redirect, render_template, request, url_for
+from flask import flash, jsonify, redirect, render_template, request, url_for
 from flask_smorest import Blueprint
 from marshmallow import Schema, fields
 
@@ -17,8 +17,13 @@ from pikaraoke.lib.current_app import (
     is_admin,
     is_host,
 )
+from pikaraoke.lib.favorites import songs_with_paths
+from pikaraoke.lib.marks import video_id
+from pikaraoke.routes.favorites import host_list, host_list_choices
 
 _ = flask_babel.gettext
+
+MAX_RANDOM_FROM_LIST = 99
 
 queue_bp = Blueprint("queue", __name__)
 
@@ -60,6 +65,7 @@ def queue():
         admin=is_host(),
         # Renaming touches the file, so it stays with the admin.
         can_rename=is_admin(),
+        favorites_lists=host_list_choices(),
     )
 
 
@@ -70,12 +76,47 @@ def get_queue():
     return json.dumps(k.queue_manager.queue)
 
 
+def _add_random_from_list(amount: int, list_id: str):
+    """Random songs of someone's favorites, none that was sung tonight already."""
+    entry = host_list(list_id)
+    if entry is None:
+        return jsonify({"message": _("This list is gone. Reload the page."), "added": 0})
+    k = get_karaoke_instance()
+    session = k.play_history.get_current_session()
+    sung = {
+        song["youtube_id"]
+        for song in (
+            k.play_history.get_top_songs(limit=10000, session_uuid=session["uuid"])
+            if session
+            else []
+        )
+    }
+    playing = k.playback_controller.now_playing_filename
+    paths = {song["path"] for song in songs_with_paths(entry["songs"], k.song_manager.songs)}
+    songs = [p for p in paths if p and p != playing and video_id(p) not in sung]
+    added = k.queue_manager.queue_add_random_from(
+        songs, min(amount, MAX_RANDOM_FROM_LIST), entry["name"]
+    )
+    broadcast_event("queue_update")
+    # MSG: Shown after a host added random songs from someone's favorites.
+    message = _("%(added)s of %(amount)s songs added from the list of %(name)s.") % {
+        "added": added,
+        "amount": amount,
+        "name": entry["name"],
+    }
+    if added < amount:
+        message += " " + _("There are no more songs to add right now.")
+    return jsonify({"message": message, "added": added})
+
+
 @queue_bp.route("/queue/addrandom/<int:amount>", methods=["POST"])
 def add_random(amount):
     """Add random songs to the queue."""
     if not is_host():
         flash(_("You don't have permission to add random songs"), "is-danger")
         return redirect(url_for("queue.queue"))
+    if request.form.get("list"):
+        return _add_random_from_list(amount, request.form["list"])
     k = get_karaoke_instance()
     rc = k.queue_manager.queue_add_random(amount)
     if rc:

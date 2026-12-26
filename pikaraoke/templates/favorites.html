@@ -6,7 +6,7 @@
 	// plain bind would queue the song once per visit of this page.
 	$(document).off("click", "button.favorite-add");
 	$(document).on("click", "button.favorite-add", function () {
-		$.post("{{ url_for('favorites.enqueue') }}", { file: $(this).data("file") })
+		$.post("{{ url_for('favorites.enqueue') }}", { file: $(this).data("file"), list: {{ (viewed or "") | tojson }} })
 			.done(function (data) {
 				var result = JSON.parse(data).success;
 				showNotification(result[1], result[0] ? "is-success" : "is-danger");
@@ -56,6 +56,12 @@
 {% endblock %}
 
 {% block content %}
+{% if viewed %}
+<p>
+	{# MSG: Link from someone's favorites back to the page with all lists, for hosts. #}
+	<a href="{{ url_for('favorites.favorites') }}">&larr; {% trans %}All lists{% endtrans %}</a>
+</p>
+{% endif %}
 {% if favorites is none %}
 <form method="post" action="{{ url_for('favorites.unlock') }}">
 	<p class="mb-3">
@@ -110,9 +116,46 @@
 {# MSG: Shown when the unlocked favorites list has no songs. #}
 <p>{% trans %}Your list is empty. Add songs on the karaoke website.{% endtrans %}</p>
 {% endif %}
+{% if viewed %}
+{% if favorites.guest %}
+<form method="post" action="{{ url_for('favorites.remove_guest', list_id=viewed) }}" class="mt-5">
+	{# MSG: Button with which a host removes a guest's list that was added by code. #}
+	<button class="button is-small" type="submit">{% trans %}Remove this guest's list{% endtrans %}</button>
+</form>
+{% endif %}
+{% else %}
 <form method="post" action="{{ url_for('favorites.lock') }}" class="mt-5">
 	{# MSG: Button that removes the favorites list from this phone. #}
 	<button class="button is-small" type="submit">{% trans %}Hide my list on this phone{% endtrans %}</button>
+</form>
+{% endif %}
+{% endif %}
+{% if is_host() and not viewed %}
+<hr />
+{# MSG: Heading of the lists a host can open. #}
+<h3>{% trans %}Everyone's lists (hosts only){% endtrans %}</h3>
+<div class="buttons">
+	{% for entry in host_lists %}
+	<a class="button" style="height: auto; max-width: 100%; white-space: normal"
+		href="{{ url_for('favorites.view_list', list_id=entry.id) }}">{{ entry.name }} ({{ entry.count }})</a>
+	{% endfor %}
+</div>
+<form method="post" action="{{ url_for('favorites.add_guest') }}">
+	<p class="mb-3">
+		{# MSG: Explains the form with which a host adds a guest's list. #}
+		{% trans %}A guest without an account? Type the code from their page once.{% endtrans %}
+	</p>
+	<div class="field has-addons">
+		<div class="control">
+			<input class="input favorites-code" type="text" name="code" inputmode="numeric"
+				autocomplete="off" maxlength="12" required
+				placeholder="1234 5678" aria-label="{% trans %}Code of the guest{% endtrans %}">
+		</div>
+		<div class="control">
+			{# MSG: Button with which a host adds a guest's list. #}
+			<button class="button is-primary" type="submit">{% trans %}Add list{% endtrans %}</button>
+		</div>
+	</div>
 </form>
 {% endif %}
 {% endblock %}
