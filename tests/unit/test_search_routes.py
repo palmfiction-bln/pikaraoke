@@ -25,7 +25,7 @@ SAVE_BUTTON = 'class="button search_result_items_download" data-queue=""'
 
 @pytest.fixture
 def app():
-    return make_route_app(
+    test_app = make_route_app(
         search_bp,
         [
             ("/", "home.home"),
@@ -34,6 +34,9 @@ def app():
             ("/info", "info.info"),
         ],
     )
+    # The fork offers both download buttons to hosts only; see test_song_requests.py.
+    test_app.jinja_env.globals["is_host"] = lambda: True
+    return test_app
 
 
 def _rows(response):
@@ -51,6 +54,8 @@ def _rows(response):
 def _search(client, results, library_matches):
     k = MagicMock()
     k.db.get_paths_by_youtube_ids.return_value = library_matches
+    k.marks.blocked.return_value = frozenset()
+    k.song_requests.status.return_value = None
     with (
         patch("pikaraoke.routes.search.get_karaoke_instance", return_value=k),
         patch("pikaraoke.routes.search.get_site_name", return_value="PiKaraoke"),

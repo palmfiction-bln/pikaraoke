@@ -50,6 +50,7 @@ from pikaraoke.routes.search import search_bp
 from pikaraoke.routes.sessions import sessions_bp
 from pikaraoke.routes.sessions_api import sessions_api_bp
 from pikaraoke.routes.socket_events import setup_socket_events
+from pikaraoke.routes.song_requests import song_requests_bp
 from pikaraoke.routes.splash import splash_bp
 from pikaraoke.routes.stream import stream_bp
 
@@ -88,6 +89,7 @@ app.wsgi_app = BasePathMiddleware(app.wsgi_app, args.base_path)
 app.jinja_env.globals.update(
     is_admin=is_admin,
     is_host=is_host,
+    song_request_count=lambda: get_karaoke_instance().song_requests.count(),
     active_session_name=lambda: get_karaoke_instance().play_history.get_current_session_name(),
     has_active_session=lambda: get_karaoke_instance().play_history.has_active_session(),
 )
@@ -132,6 +134,7 @@ _internal_blueprints = [
     sessions_bp,
     favorites_bp,
     charts_bp,
+    song_requests_bp,
 ]
 
 for bp in _api_blueprints:

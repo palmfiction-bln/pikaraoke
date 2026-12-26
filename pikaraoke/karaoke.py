@@ -36,6 +36,7 @@ from pikaraoke.lib.playback_controller import PlaybackController
 from pikaraoke.lib.preference_manager import PreferenceManager
 from pikaraoke.lib.queue_manager import QueueManager
 from pikaraoke.lib.song_manager import SongManager
+from pikaraoke.lib.song_requests import SongRequests, requests_file
 from pikaraoke.lib.sound_manager import SoundManager
 from pikaraoke.lib.url_prefix import append_base_path_to_url
 from pikaraoke.lib.youtube_dl import get_youtubedl_version, upgrade_youtubedl
@@ -232,6 +233,7 @@ class Karaoke:
         # Initialize database, scanner, and song manager (startup runs at end of __init__)
         self.db = KaraokeDatabase()
         self.marks = MarkStore(marks_dir(), blocked_file())
+        self.song_requests = SongRequests(requests_file())
         self.song_manager = SongManager(
             self.download_path,
             db=self.db,
