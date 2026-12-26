@@ -94,4 +94,5 @@ git switch bcn && git switch -c update-<version>
 git merge <version>     # conflicts, if any, are in the small hooks above
 ```
 
-Then open a pull request into `bcn`; CI must be green.
+Then open a pull request into `bcn`; CI must be green. The fork does not test on macOS:
+its machines run Linux, and the job often found no free runner.
