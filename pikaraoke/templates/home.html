@@ -275,43 +275,57 @@
 <hr />
 
 {% if admin %}
+<style>
+	.player-buttons {
+		display: flex;
+		justify-content: center;
+		gap: 2.5rem;
+		font-size: 2.5rem;
+	}
+	.player-volume {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		margin-top: 1rem;
+		font-size: 1.5rem;
+	}
+	#volume-slider {
+		flex: 1;
+		min-width: 0;
+	}
+	.player-marks {
+		display: grid;
+		gap: 0.75rem;
+	}
+	.player-marks .button {
+		height: auto;
+		white-space: normal;
+		font-size: 0.85rem;
+	}
+	#mark-better {
+		color: var(--bcn-yellow, #ffe08a);
+		border-color: currentColor;
+	}
+</style>
 <div class="has-background-black-bis box control-box" style="max-width: 500px; display: none">
 	{# MSG: Title of the box with controls such as pause and skip. #}
 	<h4>{% trans %}Player Control{% endtrans %}</h4>
-	<div class="is-size-3" style="display: flex; justify-content: space-between">
-		<div class="is-size-3">
-			{# MSG: Title attribute on the button to restart the current song. #}
-			<a title="{{ _('Restart Song') }}" id="restart"><i class="icon icon-to-start"></i> </a>&nbsp;&nbsp; {# MSG:
-			Title attribute on the button to play or pause the current song. #}
-			<a title="{{ _('Play/Pause') }}"><i id="pause-resume" class="icon icon-pause"></i> </a>&nbsp;&nbsp; {# MSG:
-			Title attribute on the button to skip to the next song. #}
-			<a title="{{ _('Stop Current Song') }}" id="skip"><i class="icon icon-to-end"></i> </a>
-		</div>
-		<div class="is-size-3" style="display: flex; align-items: center">
-			<i id="vol-down" class="icon icon-volume-down"></i>
-			<input
-				type="range"
-				min="0"
-				max="1"
-				value="{{ volume|default(0.85) }}"
-				step="0.025"
-				id="volume-slider"
-				style="margin: 0 8px 0px 5px; width: 100px"
-			/>
-			<i id="vol-up" class="icon icon-volume-up"></i>
-		</div>
+	{# Fork addition: buttons in one row, the volume below them, the marks last. #}
+	<div class="player-buttons">
+		{# MSG: Title attribute on the button to restart the current song. #}
+		<a title="{{ _('Restart Song') }}" id="restart"><i class="icon icon-to-start"></i></a>
+		{# MSG: Title attribute on the button to play or pause the current song. #}
+		<a title="{{ _('Play/Pause') }}"><i id="pause-resume" class="icon icon-pause"></i></a>
+		{# MSG: Title attribute on the button to skip to the next song. #}
+		<a title="{{ _('Stop Current Song') }}" id="skip"><i class="icon icon-to-end"></i></a>
 	</div>
-	<div class="buttons mt-4 mb-0">
-		<button type="button" id="mark-better" class="button is-small is-warning is-outlined" style="white-space: normal; height: auto; max-width: 100%; color: var(--bcn-yellow, #ffe08a); border-color: currentColor">
-			{% trans %}Better version wanted{% endtrans %}
-		</button>
-		<button type="button" id="mark-bad" class="button is-small is-danger is-outlined" style="white-space: normal; height: auto; max-width: 100%">
-			{% trans %}Bad version: skip and block{% endtrans %}
-		</button>
+	<div class="player-volume">
+		<i id="vol-down" class="icon icon-volume-down"></i>
+		<input type="range" min="0" max="1" value="{{ volume|default(0.85) }}" step="0.025" id="volume-slider" />
+		<i id="vol-up" class="icon icon-volume-up"></i>
 	</div>
-	<hr />
-
 	{% if is_transpose_enabled %}
+	<hr />
 	<div class="is-flex" style="justify-content: space-between">
 		<div>
 			{# MSG: Title of a control to change the key/pitch of the playing song. #}
@@ -341,6 +355,18 @@
 		</div>
 	</div>
 	{% endif %}
+
+	<hr />
+	{# MSG: Title above the buttons that mark the video of the playing song. #}
+	<h4>{% trans %}This video{% endtrans %}</h4>
+	<div class="player-marks">
+		<button type="button" id="mark-better" class="button is-warning is-outlined">
+			{% trans %}Better version wanted{% endtrans %}
+		</button>
+		<button type="button" id="mark-bad" class="button is-danger is-outlined">
+			{% trans %}Bad version: skip and block{% endtrans %}
+		</button>
+	</div>
 
 	{% if mic_available %}
 	<div id="mic-live-panel" style="display: none">

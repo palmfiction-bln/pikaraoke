@@ -2502,12 +2502,24 @@ msgstr "%(added)s von %(amount)s Liedern aus der Liste von %(name)s hinzugefügt
 msgid "There are no more songs to add right now."
 msgstr "Mehr passende Lieder gibt es gerade nicht."
 
-msgid "from"
-msgstr "aus"
-
 #, python-format
 msgid "Favorites: %(name)s"
 msgstr "Favoriten: %(name)s"
 
 msgid "Add a guest's list by code"
 msgstr "Liste eines Gastes per Code hinzufügen"
+
+msgid "This video"
+msgstr "Dieses Video"
+
+msgid "Add random songs"
+msgstr "Zufällige Lieder hinzufügen"
+
+msgid "How many"
+msgstr "Anzahl"
+
+msgid "From which list"
+msgstr "Aus welcher Liste"
+
+msgid "Add songs"
+msgstr "Hinzufügen"
