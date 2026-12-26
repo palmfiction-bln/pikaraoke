@@ -7,8 +7,18 @@ from flask import jsonify, render_template, request
 from flask_smorest import Blueprint
 from marshmallow import Schema, fields
 
-from pikaraoke.lib.current_app import get_karaoke_instance, get_site_name
-from pikaraoke.lib.youtube_dl import get_search_results, get_stream_url
+from pikaraoke.lib.current_app import (
+    broadcast_event,
+    get_karaoke_instance,
+    get_site_name,
+    is_host,
+)
+from pikaraoke.lib.song_requests import PENDING, REJECTED
+from pikaraoke.lib.youtube_dl import (
+    get_search_results,
+    get_stream_url,
+    get_youtube_id_from_url,
+)
 
 _ = flask_babel.gettext
 
@@ -54,6 +64,12 @@ def search():
         if search_results
         else {}
     )
+    # Fork addition: what a host has decided about a video already.
+    blocked = k.marks.blocked()
+    decided = {
+        r.video_id: "blocked" if r.video_id in blocked else k.song_requests.status(r.video_id)
+        for r in search_results or []
+    }
     return render_template(
         "search.html",
         site_title=site_name,
@@ -62,6 +78,7 @@ def search():
         search_results=search_results,
         search_string=search_string,
         library_matches=library_matches,
+        decided=decided,
     )
 
 
@@ -75,15 +92,41 @@ def preview(query):
     return jsonify({"stream_url": stream_url})
 
 
+def _request_song(youtube_id: str | None, title: str, user: str) -> tuple[str, str]:
+    """A guest asks for a video: it waits for a host. Returns status and message."""
+    k = get_karaoke_instance()
+    if youtube_id is None:
+        return "invalid", _("This is not a YouTube video.")
+    known = k.song_requests.status(youtube_id)
+    if known == REJECTED:
+        return known, _("A host has already rejected this video.")
+    if known != PENDING:
+        if not k.song_requests.add(youtube_id, title, user):
+            return "full", _("Too many songs are waiting for the host. Try again later.")
+        broadcast_event("song_requests", k.song_requests.count())
+    return PENDING, _("Sent to the host. The song is queued once it is approved.")
+
+
 @search_bp.route("/download", methods=["POST"])
 @search_bp.arguments(DownloadBody, location="json")
 def download(form):
-    """Download a video from YouTube."""
+    """Download a video from YouTube. A guest's request waits for a host first."""
     k = get_karaoke_instance()
     song = form["song_url"]
     user = form["song_added_by"]
     title = form["song_title"]
     queue = form.get("queue", False)
+    youtube_id = get_youtube_id_from_url(song)
+
+    if youtube_id in k.marks.blocked():
+        message = _("This video was marked as a bad version: %s") % (title or song)
+        return jsonify({"status": "blocked", "message": message})
+    if not is_host():
+        status, message = _request_song(youtube_id, title, user)
+        return jsonify({"status": status, "message": message})
+    # The host has decided by adding it, whatever was known about it before.
+    if youtube_id and k.song_requests.forget(youtube_id):
+        broadcast_event("song_requests", k.song_requests.count())
 
     # Queue the download (processed serially by the download worker)
     k.download_manager.queue_download(song, queue, user, title)

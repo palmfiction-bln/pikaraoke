@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{# Fork addition: a host approves or rejects the YouTube songs guests ask for. #}
+{% block scripts %}
+<style>
+	.request-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0.75rem 0;
+		border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+	}
+	.request-row img {
+		flex: 0 0 auto;
+		width: 96px;
+	}
+	.request-text {
+		flex: 1 1 10rem;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.request-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+</style>
+<script>
+	// Unbound first: SPA navigation re-executes this script.
+	$(function () {
+		window.socket.off("song_requests", window.songRequestsReload);
+		window.songRequestsReload = function () {
+			if (document.getElementById("song-requests")) {
+				window.location.reload();
+			}
+		};
+		window.socket.on("song_requests", window.songRequestsReload);
+	});
+</script>
+{% endblock %}
+
+{% macro row(song) %}
+<img src="https://img.youtube.com/vi/{{ song.id }}/mqdefault.jpg" alt="" />
+<div class="request-text">
+	<strong>{{ song.title }}</strong>
+	<div class="is-size-7">
+		<i class="icon icon-mic-1"></i>{{ song.user }} ·
+		<a href="{{ youtube_url(song.id) }}" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
+	</div>
+</div>
+{% endmacro %}
+
+{% block content %}
+<div id="song-requests">
+	{% for song in pending %}
+	<div class="request-row">
+		{{ row(song) }}
+		<div class="request-actions">
+			<form method="post" action="{{ url_for('song_requests.approve', youtube_id=song.id) }}">
+				{# MSG: Button with which a host lets a requested song into the queue. #}
+				<button class="button is-success">{% trans %}Approve{% endtrans %}</button>
+			</form>
+			<form method="post" action="{{ url_for('song_requests.reject', youtube_id=song.id) }}">
+				{# MSG: Button with which a host turns a requested song down. #}
+				<button class="button is-danger is-outlined">{% trans %}Reject{% endtrans %}</button>
+			</form>
+		</div>
+	</div>
+	{% else %}
+	<p>{% trans %}No song is waiting.{% endtrans %}</p>
+	{% endfor %}
+</div>
+{% if rejected %}
+<details class="mt-5">
+	{# MSG: Heading of the list of videos a host has turned down. #}
+	<summary>{% trans %}Rejected{% endtrans %} ({{ rejected | length }})</summary>
+	{% for song in rejected %}
+	<div class="request-row">
+		{{ row(song) }}
+		<form method="post" action="{{ url_for('song_requests.allow', youtube_id=song.id) }}">
+			{# MSG: Button that lets guests ask for a rejected video again. #}
+			<button class="button is-small">{% trans %}Allow again{% endtrans %}</button>
+		</form>
+	</div>
+	{% endfor %}
+</details>
+{% endif %}
+{% endblock %}

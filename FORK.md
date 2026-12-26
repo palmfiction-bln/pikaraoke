@@ -1,8 +1,8 @@
 # BigCity Nights fork
 
 This fork of [PiKaraoke](https://github.com/vicwomg/pikaraoke) (GPL-3.0, like
-the original) adds four things for a private karaoke circle: a **Favorites** tab,
-a **Charts** tab, a **host password** and **marking videos**. Everything else is upstream PiKaraoke.
+the original) adds five things for a private karaoke circle: a **Favorites** tab,
+a **Charts** tab, a **host password**, **marking videos** and **song requests**. Everything else is upstream PiKaraoke.
 
 - Branch `bcn` holds the fork: an upstream release tag plus the additions.
   `master` mirrors upstream and is not used.
@@ -41,6 +41,16 @@ a **Charts** tab, a **host password** and **marking videos**. Everything else is
   has sent it; the sync writes the blocked videos to `blocked.json` next to it
   (`PIKARAOKE_BLOCKED_FILE`).
 
+- **Song requests**: guests still search YouTube on Add New, but a found song goes to
+  a host first ("Ask the host"); pasting a link is for hosts. Hosts see a banner
+  on every page and approve (download and queue under the guest's name) or reject. A
+  rejected video is remembered on this machine and cannot be asked for again until a
+  host allows it. Kept in `~/.local/share/karaoke-sync/song-requests.json`
+  (`PIKARAOKE_REQUESTS_FILE`). Hosts download directly. Without an admin password
+  everyone is an admin and nothing waits.
+
+- A video marked as bad cannot be downloaded again here, by nobody.
+
 ## Files of the fork
 
 - `pikaraoke/lib/favorites.py`: reading the file, codes, the wrong-code limit
@@ -56,6 +66,10 @@ a **Charts** tab, a **host password** and **marking videos**. Everything else is
   `/mark/...` in `routes/controller.py`, the buttons in `templates/home.html`,
   `hide()` in `lib/song_list.py`, `songs` in `lib/song_manager.py`, the check in
   `QueueManager.enqueue`, the wiring in `karaoke.py`
+- song requests: `lib/song_requests.py`, `routes/song_requests.py`,
+  `templates/song_requests.html`, `tests/unit/test_song_requests.py`, the guest part
+  of `/download` in `routes/search.py`, `templates/search.html`, the banner in
+  `templates/base.html`
 - small hooks: the nav link in `templates/base.html`, the blueprint in
   `app.py`, the endpoint in `tests/conftest.py`, German texts at the end of
   `translations/de_DE/LC_MESSAGES/messages.po`

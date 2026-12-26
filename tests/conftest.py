@@ -32,6 +32,7 @@ _BASE_TEMPLATE_ENDPOINTS = [
     ("/enqueue", "queue.enqueue_form"),
     ("/favorites", "favorites.favorites"),
     ("/charts", "charts.charts"),
+    ("/requests", "song_requests.song_requests"),
 ]
 
 
@@ -63,6 +64,7 @@ def make_route_app(blueprint, linked_endpoints):
         url_escape=quote,
         is_admin=lambda: False,
         is_host=lambda: False,
+        song_request_count=lambda: 0,
         has_active_session=lambda: False,
         active_session_name=lambda: "",
     )

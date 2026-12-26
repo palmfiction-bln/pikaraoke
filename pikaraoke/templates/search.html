@@ -81,6 +81,15 @@
 		gap: 0.5rem;
 	}
 
+	/* Fork addition: a host's decision instead of the buttons */
+	.search_result_items_actions .tag {
+		height: auto;
+		max-width: 9rem;
+		padding: 0.4em 0.75em;
+		white-space: normal;
+		text-align: center;
+	}
+
 	/* Meta: title fills space, button pinned right */
 	.search_result_items_meta {
 		display: flex;
@@ -228,7 +237,10 @@
 			const $btn = $(this);
 			$(".direct-download").attr("disabled", true);
 			$btn.addClass("is-loading");
-			requestDownload(url, "", Boolean(this.dataset.queue), function (accepted) {
+			requestDownload(url, "", Boolean(this.dataset.queue), function (accepted, answer) {
+				if (accepted && answer.status !== "ok") {
+					showNotification(answer.message, "is-danger", 5000);
+				}
 				$btn.removeClass("is-loading");
 				if (accepted) {
 					// Clearing the box leaves both buttons disabled via the input handler,
@@ -331,7 +343,7 @@
 					song_added_by: resolveSinger(),
 					queue: addToQueue,
 				}),
-				success: function () { onSettled(true); },
+				success: function (answer) { onSettled(true, answer); },
 				error: function () { onSettled(false); },
 			});
 		}
@@ -350,6 +362,18 @@
 					'<span>{{ _("Adding...") | forceescape }}</span>' +
 				"</span>"
 			);
+		}
+
+		// Fork addition: a video a host has decided about, or still has to.
+		var decidedLabels = {
+			// {# MSG: Shown instead of the button while a requested song waits for a host. #}
+			pending: {{ _("Waiting for the host") | tojson }},
+			rejected: {{ _("Already rejected") | tojson }},
+			blocked: {{ _("Marked as a bad version") | tojson }}
+		};
+
+		function showDecided($actions, status) {
+			$actions.empty().append($('<span class="tag is-medium">').text(decidedLabels[status]));
 		}
 
 		function restoreChoice($actions) {
@@ -389,9 +413,16 @@
 				item.getAttribute("value"),
 				item.getAttribute("data-ytTitle"),
 				Boolean(this.dataset.queue),
-				function (accepted) {
+				function (accepted, answer) {
 					if (!accepted) {
 						restoreChoice($actions);
+					} else if (answer.status !== "ok") {
+						showNotification(answer.message, answer.status === "pending" ? "is-success" : "is-danger", 5000);
+						if (decidedLabels[answer.status]) {
+							showDecided($actions, answer.status);
+						} else {
+							restoreChoice($actions);
+						}
 					}
 				}
 			);
@@ -549,11 +580,15 @@
 			<span class="search-options-links">
 				{# MSG: Link which clears the text from the search box. #}
 				<a id="clear-search" class="has-text-danger">{% trans %}Clear{% endtrans %}</a>
+				{% if is_host() %}
 				{# MSG: Link which reveals the direct-URL download form. #}
 				<a id="show-advanced" aria-expanded="false">{% trans %}Advanced{% endtrans %}</a>
+				{% endif %}
 			</span>
 		</div>
 
+		{# Fork addition: only hosts paste links; guests search. #}
+		{% if is_host() %}
 		<div id="advanced-settings" class="box has-background-black-bis mt-2" style="display: none">
 			<div class="control">
 				<div class="label">
@@ -584,6 +619,7 @@
 				</div>
 			</div>
 		</div>
+		{% endif %}
 	</div>
 
 	<div class="field is-hidden" id="container_search_form">
@@ -612,6 +648,7 @@
 		<ul id="search-results" class="search_result_items">
 			{% for result in search_results %}
 			{% set local_path = library_matches.get(result.video_id) %}
+			{% set decision = decided.get(result.video_id) %}
 			<li data-ytID="{{result.video_id}}" data-ytTitle="{{result.title}}" value="{{result.url}}" data-index="{{loop.index0}}">
 				<div class="img-wrapper" data-url="{{result.url}}">
 					<div class="img-frame">
@@ -632,7 +669,9 @@
 						<a href="{{result.url}}" target="_blank" rel="noopener noreferrer" class="is-size-7 has-text-info">YouTube ↗</a>
 					</div>
 					<div class="search_result_items_actions">
-						{% if local_path %}
+						{% if decision == 'blocked' %}
+						<span class="tag is-medium">{% trans %}Marked as a bad version{% endtrans %}</span>
+						{% elif local_path %}
 						{# Already downloaded, so queue it rather than fetching a second copy. #}
 						<a
 							class="button is-info add-song-link"
@@ -643,7 +682,24 @@
 							{# MSG: Button which adds an already-downloaded song to the queue. #}
 							<span>{% trans %}Add to queue{% endtrans %}</span>
 						</a>
+						{% elif not is_host() %}
+						{% if decision == 'rejected' %}
+						<span class="tag is-medium">{% trans %}Already rejected{% endtrans %}</span>
+						{% elif decision == 'pending' %}
+						<span class="tag is-medium">{% trans %}Waiting for the host{% endtrans %}</span>
 						{% else %}
+						<button class="button is-info search_result_items_download" data-queue="1">
+							<span class="icon"><i class="icon-list-add"></i></span>
+							{# MSG: Button with which a guest asks the host for a song found on YouTube. #}
+							<span>{% trans %}Ask the host{% endtrans %}</span>
+						</button>
+						{% endif %}
+						{% else %}
+						{% if decision == 'rejected' %}
+						<span class="tag is-medium">{% trans %}Already rejected{% endtrans %}</span>
+						{% elif decision == 'pending' %}
+						<span class="tag is-medium">{% trans %}Waiting for the host{% endtrans %}</span>
+						{% endif %}
 						{# The row states the intent, so there is no global "queue once downloaded" toggle. #}
 						{# The label needs its own span: with a bare text node the icon is the
 						   only element child, and Bulma's icon-only-button rule then applies

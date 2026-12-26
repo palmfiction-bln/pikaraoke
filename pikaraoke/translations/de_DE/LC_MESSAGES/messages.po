@@ -2418,3 +2418,53 @@ msgstr "Bessere Version suchen"
 
 msgid "Bad version: skip and block"
 msgstr "Schlechte Version: überspringen und sperren"
+
+# Fork addition (guests ask, hosts approve).
+msgid "Song requests"
+msgstr "Liedwünsche"
+
+msgid "Someone has already decided about this song."
+msgstr "Über dieses Lied hat schon jemand entschieden."
+
+#, python-format
+msgid "Approved: %s"
+msgstr "Freigegeben: %s"
+
+msgid "This is not a YouTube video."
+msgstr "Das ist kein YouTube-Video."
+
+msgid "A host has already rejected this video."
+msgstr "Dieses Video wurde schon einmal abgelehnt."
+
+msgid "Too many songs are waiting for the host. Try again later."
+msgstr "Beim Host warten schon zu viele Lieder. Versuch es später noch einmal."
+
+msgid "Sent to the host. The song is queued once it is approved."
+msgstr "An den Host geschickt. Nach der Freigabe kommt das Lied in die Warteschlange."
+
+msgid "Waiting for the host"
+msgstr "Wartet auf den Host"
+
+msgid "Already rejected"
+msgstr "Schon einmal abgelehnt"
+
+msgid "Marked as a bad version"
+msgstr "Als schlechte Version markiert"
+
+msgid "Ask the host"
+msgstr "Beim Host anfragen"
+
+msgid "Approve"
+msgstr "Freigeben"
+
+msgid "Reject"
+msgstr "Ablehnen"
+
+msgid "No song is waiting."
+msgstr "Es wartet kein Lied."
+
+msgid "Rejected"
+msgstr "Abgelehnt"
+
+msgid "Allow again"
+msgstr "Wieder erlauben"
