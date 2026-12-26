@@ -2386,3 +2386,35 @@ msgstr "Host"
 
 msgid "A second password for whoever leads the evening: queue, player controls and sessions, but no settings, deleting or shutdown."
 msgstr "Ein zweites Passwort für die Person, die durch den Abend führt: Warteschlange, Wiedergabe und Sitzungen, aber keine Einstellungen, kein Löschen und kein Herunterfahren."
+
+# Fork addition (marking videos in the player control).
+#, python-format
+msgid "This video was marked as a bad version: %s"
+msgstr "Dieses Video wurde als schlechte Version markiert: %s"
+
+msgid "The song has changed. Nothing was marked."
+msgstr "Inzwischen läuft ein anderes Lied. Es wurde nichts markiert."
+
+msgid "This video cannot be marked."
+msgstr "Dieses Video kann nicht markiert werden."
+
+msgid "Noted: a better version will be searched. This one stays."
+msgstr "Gemerkt: Es wird eine bessere Version gesucht. Diese bleibt so lange."
+
+msgid "Skipped. This video is gone, another one will be searched."
+msgstr "Übersprungen. Dieses Video kommt nicht mehr, es wird ein neues gesucht."
+
+msgid "That did not work."
+msgstr "Das hat nicht geklappt."
+
+msgid "Search a better version, for example with backing vocals? This one stays until then."
+msgstr "Eine bessere Version suchen, zum Beispiel mit Backing Vocals? Diese bleibt so lange im Programm."
+
+msgid "Skip now and never play this video again? Another version will be searched."
+msgstr "Jetzt überspringen und dieses Video nie wieder spielen? Es wird eine andere Version gesucht."
+
+msgid "Better version wanted"
+msgstr "Bessere Version suchen"
+
+msgid "Bad version: skip and block"
+msgstr "Schlechte Version: überspringen und sperren"

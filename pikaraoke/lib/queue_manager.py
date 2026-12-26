@@ -31,6 +31,7 @@ class QueueManager:
         filename_from_path: Callable[[str, bool], str] | None = None,
         get_available_songs: Callable[[], Any] | None = None,
         get_turns_taken: Callable[[], dict[str, int]] | None = None,
+        is_blocked: Callable[[str], bool] | None = None,
     ) -> None:
         self.queue: list[dict[str, Any]] = []
         self._preferences = preferences
@@ -39,6 +40,7 @@ class QueueManager:
         self._filename_from_path = filename_from_path
         self._get_available_songs = get_available_songs
         self._get_turns_taken = get_turns_taken
+        self._is_blocked = is_blocked
 
     def is_song_in_queue(self, song_path: str) -> bool:
         """Check if a song is already in the queue."""
@@ -120,6 +122,10 @@ class QueueManager:
     ) -> list[bool | str]:
         """Add a song to the queue. Returns [success, message]."""
         title = self._resolve_title(song_path)
+
+        # A page opened earlier can still offer a video a host marked as bad.
+        if self._is_blocked and self._is_blocked(song_path):
+            return [False, _("This video was marked as a bad version: %s") % title]
 
         if self.is_song_in_queue(song_path):
             logging.warning("Song is already in queue, will not add: " + song_path)
