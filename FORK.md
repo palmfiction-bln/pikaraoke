@@ -49,6 +49,14 @@ a **Charts** tab, a **host password**, **marking videos** and **song requests**.
   (`PIKARAOKE_REQUESTS_FILE`). Hosts download directly. Without an admin password
   everyone is an admin and nothing waits.
 
+- **Hosts and favorites**: hosts can open the list of every member and queue from it
+  (Favorites, "Everyone's lists"), and draw random songs from a list on the queue page.
+  The songs run under the list owner's name; what is queued, playing or was sung in
+  this session is left out. A guest without an account (the wishes of an event link) has
+  a code; a host types it once, then the list is there for all hosts
+  (`guest-lists.json`, `PIKARAOKE_GUEST_LISTS_FILE`). Tests:
+  `tests/unit/test_host_favorites.py`.
+
 - A video marked as bad cannot be downloaded again here, by nobody.
 
 ## Files of the fork

@@ -227,6 +227,21 @@ class QueueManager:
 
         return True
 
+    def queue_add_random_from(self, songs: list[str], amount: int, user: str) -> int:
+        """Queue random songs of someone's list under their name (fork addition).
+
+        Returns how many were added: fewer when the list has too few left or the
+        singer has reached the limit.
+        """
+        eligible = [s for s in songs if not self.is_song_in_queue(s)]
+        added = 0
+        for song in random.sample(eligible, len(eligible)):
+            if added >= amount or self.is_user_limited(user):
+                break
+            if self.enqueue(song, user)[0]:
+                added += 1
+        return added
+
     def queue_clear(self) -> None:
         """Clear all songs from the queue and skip current song."""
         # MSG: Message shown after the queue is cleared

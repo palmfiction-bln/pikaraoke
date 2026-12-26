@@ -1,5 +1,7 @@
 """Favorites tab: a member's private list from the karaoke website (fork addition)."""
 
+import hashlib
+import hmac
 import json
 
 import flask_babel
@@ -19,12 +21,16 @@ from pikaraoke.lib.current_app import (
     get_karaoke_instance,
     get_site_name,
     is_admin,
+    is_host,
 )
 from pikaraoke.lib.favorites import (
     FavoritesStore,
+    GuestLists,
     WrongCodeLimit,
     code_hash,
     favorites_file,
+    guests_file,
+    lists_for_hosts,
     songs_with_paths,
 )
 
@@ -39,6 +45,41 @@ COOKIE_MAX_AGE = 365 * 24 * 3600
 
 def _store() -> FavoritesStore:
     return current_app.config.setdefault("FAVORITES_STORE", FavoritesStore(favorites_file()))
+
+
+def _guests() -> GuestLists:
+    if "GUEST_LISTS" not in current_app.config:
+        current_app.config["GUEST_LISTS"] = GuestLists(guests_file())
+    return current_app.config["GUEST_LISTS"]
+
+
+def _public_id(key: str) -> str:
+    # The key is the hash of 8 digits and quickly guessed back to the code, so a
+    # host's browser gets this instead.
+    secret = str(current_app.secret_key).encode("utf-8")
+    return hmac.new(secret, key.encode("ascii"), hashlib.sha256).hexdigest()[:20]
+
+
+def _host_lists() -> dict[str, tuple[str, dict]]:
+    """The lists a host may open, by the id their pages use: (key, list)."""
+    if not is_host():
+        return {}
+    lists = lists_for_hosts(_store().lists(), _guests())
+    return {_public_id(key): (key, entry) for key, entry in lists.items()}
+
+
+def host_list(list_id: str | None) -> dict | None:
+    """One list for a host, or None: not a host, or no such list."""
+    return _host_lists().get(list_id or "", (None, None))[1]
+
+
+def host_list_choices() -> list[dict]:
+    """Id and name of every list with songs, for the queue page's selection."""
+    return [
+        {"id": list_id, "name": entry["name"]}
+        for list_id, (_key, entry) in _host_lists().items()
+        if entry["songs"]
+    ]
 
 
 def _limit() -> WrongCodeLimit:
@@ -81,7 +122,63 @@ def favorites():
         favorites=favorites_list,
         songs=songs,
         admin=is_admin(),
+        host_lists=[
+            {"id": list_id, "name": entry["name"], "count": len(entry["songs"])}
+            for list_id, (_key, entry) in _host_lists().items()
+        ],
+        viewed=None,
     )
+
+
+@favorites_bp.route("/favorites/list/<list_id>")
+def view_list(list_id):
+    """A host looks into someone's list."""
+    entry = host_list(list_id)
+    if entry is None:
+        return redirect(url_for("favorites.favorites"))
+    return render_template(
+        "favorites.html",
+        site_title=get_site_name(),
+        title=_("Favorites"),
+        favorites=entry,
+        songs=songs_with_paths(entry["songs"], get_karaoke_instance().song_manager.songs),
+        admin=is_admin(),
+        host_lists=[],
+        viewed=list_id,
+    )
+
+
+@favorites_bp.route("/favorites/guests", methods=["POST"])
+def add_guest():
+    """A host opens a guest's list with its code; it then stays for all hosts."""
+    if not is_host():
+        return json.dumps({"error": "Unauthorized"}), 403
+    client = request.remote_addr or "unknown"
+    limit = _limit()
+    if limit.blocked(client):
+        flash(_("Too many wrong codes. Please wait ten minutes."), "is-danger")
+        return redirect(url_for("favorites.favorites"))
+    key = code_hash(request.form.get("code", ""))
+    found = _store().get(key)
+    if key is None or found is None:
+        limit.failed(client)
+        flash(_("This code does not open a list. Check it on the website."), "is-danger")
+        return redirect(url_for("favorites.favorites"))
+    if found["guest"]:
+        _guests().add(key)
+    # MSG: Shown after a host has opened a guest's list; the name follows.
+    flash(_("List added: %s") % found["name"], "is-success")
+    return redirect(url_for("favorites.favorites"))
+
+
+@favorites_bp.route("/favorites/list/<list_id>/remove", methods=["POST"])
+def remove_guest(list_id):
+    """A host takes a guest's list away again."""
+    key, entry = _host_lists().get(list_id, (None, None))
+    if entry is None:
+        return json.dumps({"error": "Unauthorized"}), 403
+    _guests().remove(key)
+    return redirect(url_for("favorites.favorites"))
 
 
 @favorites_bp.route("/favorites/unlock", methods=["POST"])
@@ -121,8 +218,9 @@ def lock():
 
 @favorites_bp.route("/favorites/enqueue", methods=["POST"])
 def enqueue():
-    """Queue one song of the unlocked list, under the list's name."""
-    favorites_list = _current_list()
+    """Queue one song of the unlocked list, or of one a host looks into, under its name."""
+    list_id = request.form.get("list")
+    favorites_list = host_list(list_id) if list_id else _current_list()
     if favorites_list is None:
         return json.dumps({"success": [False, _("Unauthorized")]}), 403
     file = request.form.get("file", "")

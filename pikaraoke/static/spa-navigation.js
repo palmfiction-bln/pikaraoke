@@ -178,7 +178,13 @@
             e.preventDefault();
             const amount = $('#randomNumberInput').val();
             const baseUrl = `${window.pikaraokeConfig.basePath}/queue/addrandom`;
-            $.post(`${baseUrl}/${amount}`);
+            // Fork addition: a favorites list instead of the whole library.
+            const list = $('#randomListInput').val() || '';
+            $.post(`${baseUrl}/${amount}`, { list: list }).done(function(answer) {
+                if (list && answer && answer.message) {
+                    showNotification(answer.message, answer.added ? 'is-success' : 'is-warning', 5000);
+                }
+            });
         });
     }
 
