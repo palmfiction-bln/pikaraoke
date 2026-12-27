@@ -2631,3 +2631,6 @@ msgstr "Ein zweites Passwort für alle, die den Abend leiten: alles unter „Hos
 
 msgid "Save phrases"
 msgstr "Sprüche speichern"
+
+msgid "Menu"
+msgstr "Menü"
