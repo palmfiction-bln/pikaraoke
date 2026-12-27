@@ -11,6 +11,8 @@ from pikaraoke.lib.current_app import (
     is_admin,
     is_host,
 )
+from pikaraoke.lib.evening_event import event_tonight
+from pikaraoke.lib.favorites import favorites_file
 from pikaraoke.lib.play_history_manager import SESSION_NAME_MAX_LENGTH
 
 _ = flask_babel.gettext
@@ -86,6 +88,8 @@ def sessions():
         # The API rejects anything longer, so the page enforces the same cap
         # rather than letting the host type a name that is refused on submit.
         session_name_max_length=SESSION_NAME_MAX_LENGTH,
+        # Fork addition: tonight's event, so the host starts it with one tap.
+        event_name=event_tonight(favorites_file()) or "",
     )
 
 
