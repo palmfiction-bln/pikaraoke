@@ -1,6 +1,7 @@
 """Play history: session tracking, play recording, and reporting queries."""
 
 import uuid
+from collections.abc import Callable
 
 from pikaraoke.lib.events import EventSystem
 from pikaraoke.lib.karaoke_database import KaraokeDatabase
@@ -15,6 +16,18 @@ SESSION_NAME_MAX_LENGTH = 60
 # real break -- a meal, a film, everyone going outside -- does not split one
 # evening into two sessions; short enough that tonight is never yesterday's.
 STALE_SESSION_HOURS = 6
+
+# Fork addition: the metadata key holding the UUID of the last session named after an
+# event. Such a session ends by itself like an unnamed one.
+EVENT_SESSION_KEY = "event_session"
+
+# The last sign of life of a session: its last play, or its start without any.
+_LAST_ACTIVITY = """
+    COALESCE(
+        (SELECT MAX(played_at) FROM plays WHERE session_id = sessions.id),
+        started_at
+    )
+"""
 
 # What a reset is allowed to destroy: every play on record, or one session's.
 RESET_SCOPES = ["all", "session"]
@@ -143,9 +156,16 @@ class PlayHistoryManager:
     another -- which is the whole of what they are for.
     """
 
-    def __init__(self, db: KaraokeDatabase, events: EventSystem) -> None:
+    def __init__(
+        self,
+        db: KaraokeDatabase,
+        events: EventSystem,
+        get_event_name: Callable[[], str | None] = lambda: None,
+    ) -> None:
         self.db = db
         self.events = events
+        # Fork addition: the name of the event planned for tonight, if any.
+        self._get_event_name = get_event_name
         # The play still in flight, or None when nothing is playing. Only the
         # in-process bookkeeping for resolving it; readers get the state from
         # plays.ended_at instead. The song and performer alongside it identify
@@ -218,14 +238,17 @@ class PlayHistoryManager:
         without this the invisible session record_play() opens stays open for
         good, and every play for the rest of the install's life lands in it.
 
-        Only unnamed sessions. A named one belongs to the host, who may be
-        resuming it after a long break, and ending it behind their back would be
+        Only unnamed sessions, and (fork) those named after an event: nobody
+        thinks of ending these, and next week's songs must not land in them.
+        Any other named one belongs to the host, who may be resuming it after a long break, and ending it behind their back would be
         worse than the bug this fixes. The duration a named session has run is
         deliberately not consulted: a night is bounded by when the singing
         stopped, not by when it began.
         """
         session = self.get_current_session()
-        if session is None or session["name"] is not None:
+        if session is None:
+            return
+        if session["name"] is not None and not self._is_event_session(session["uuid"]):
             return
 
         # One statement, so the staleness test cannot disagree with what gets
@@ -234,16 +257,10 @@ class PlayHistoryManager:
         # did, and stamping now would invent a session spanning the silence. A
         # session that never saw a play falls back to when it started, which is
         # also the only timestamp it has.
-        last_activity = """
-            COALESCE(
-                (SELECT MAX(played_at) FROM plays WHERE session_id = sessions.id),
-                started_at
-            )
-        """
         closed = self.db.execute(
             f"""
-            UPDATE sessions SET ended_at = {last_activity}
-            WHERE id = ? AND {last_activity} < datetime('now', ?)
+            UPDATE sessions SET ended_at = {_LAST_ACTIVITY}
+            WHERE id = ? AND {_LAST_ACTIVITY} < datetime('now', ?)
             """,
             (session["id"], f"-{STALE_SESSION_HOURS} hours"),
         )
@@ -252,6 +269,20 @@ class PlayHistoryManager:
             # replacement immediately and start_session() announces that, so
             # listeners see one move rather than a close and an open.
             self._session_cached = False
+
+    def _is_event_session(self, session_uuid: str) -> bool:
+        return self.db.get_metadata(EVENT_SESSION_KEY) == session_uuid
+
+    def _name_after_event(self) -> None:
+        """Name the open session after tonight's event, unless it has a name."""
+        session = self.get_current_session()
+        if session is None or session["name"] is not None:
+            return
+        name = self._get_event_name()
+        if not name:
+            return
+        self.db.set_metadata(EVENT_SESSION_KEY, session["uuid"])
+        self.rename_session(session["uuid"], name)
 
     def start_session(self, name: str | None = None) -> str:
         """Start a session and return its UUID.
@@ -270,6 +301,8 @@ class PlayHistoryManager:
         self._close_open_session()
         session_uuid = str(uuid.uuid4())
         self.db.execute("INSERT INTO sessions (uuid, name) VALUES (?, ?)", (session_uuid, name))
+        if name is not None and name == self._get_event_name():
+            self.db.set_metadata(EVENT_SESSION_KEY, session_uuid)
         self._announce_session_change()
         return session_uuid
 
@@ -359,6 +392,13 @@ class PlayHistoryManager:
         """
         if not self.session_exists(session_uuid):
             return False
+        # Fork: an evening reopened days later is kept open on purpose. Reopened the
+        # same night (a mis-clicked End), it still ends by itself.
+        if self._is_event_session(session_uuid) and self.db.query(
+            f"SELECT id FROM sessions WHERE uuid = ? AND {_LAST_ACTIVITY} < datetime('now', ?)",
+            (session_uuid, f"-{STALE_SESSION_HOURS} hours"),
+        ):
+            self.db.set_metadata(EVENT_SESSION_KEY, "")
         self._close_open_session()
         self.db.execute("UPDATE sessions SET ended_at = NULL WHERE uuid = ?", (session_uuid,))
         self._announce_session_change()
@@ -432,10 +472,12 @@ class PlayHistoryManager:
                 return
 
         self._roll_over_stale_session()
+        if self.get_current_session() is None:
+            # Fork: named after tonight's event, if there is one.
+            self.start_session(self._get_event_name())
+        else:
+            self._name_after_event()
         session = self.get_current_session()
-        if session is None:
-            self.start_session()
-            session = self.get_current_session()
 
         cursor = self.db.execute(
             "INSERT INTO plays (session_id, song_id, youtube_id, song_title, performer) "

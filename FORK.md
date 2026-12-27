@@ -39,6 +39,14 @@ a **Charts** tab, a **host password**, **marking videos** and **song requests**.
   `HOST_PREFERENCES` in `routes/preferences.py`; these controls are no longer on the
   settings page, which is grouped by topic and for admins only.
 
+- **Event names**: hosts plan an evening on the website. The NUC sync writes the events
+  planned on this machine into `favorites.json` (`events`: name and date). The first song
+  of that evening starts a session with the event's name, or names the unnamed one that is
+  running; on the sessions page the name is already filled in. The evening's day goes on
+  until 6 in the morning. A name given by a host stays. Upstream never ends a named session
+  by itself; one named after an event ends like an unnamed one, after 6 hours without a
+  song.
+
 - The player controls (`/skip`, `/pause`, `/volume` ...) now refuse everyone but
   hosts and admins. Upstream only hides the buttons. Without an admin password
   everyone is an admin, as upstream.
@@ -96,6 +104,9 @@ a **Charts** tab, a **host password**, **marking videos** and **song requests**.
   `templates/song_requests.html`, `tests/unit/test_song_requests.py`, the guest part
   of `/download` in `routes/search.py`, `templates/search.html`, the banner in
   `templates/base.html`
+- event names: `lib/evening_event.py`, the hooks in `lib/play_history_manager.py`
+  (`EVENT_SESSION_KEY`), `routes/sessions.py`, `templates/sessions.html`,
+  `tests/unit/test_evening_event.py`
 - small hooks: the nav link in `templates/base.html`, the blueprint in
   `app.py`, the endpoint in `tests/conftest.py`, German texts at the end of
   `translations/de_DE/LC_MESSAGES/messages.po`

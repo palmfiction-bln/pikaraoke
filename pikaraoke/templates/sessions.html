@@ -636,14 +636,14 @@
 		   instruction, so the bar stays one line high. #}
 		<div id="session-name-control" class="control has-icons-left is-hidden">
 			<input id="session-name-input" class="input is-small" type="text"
-				maxlength="{{ session_name_max_length }}"
+				maxlength="{{ session_name_max_length }}" value="{{ event_name }}"
 				{# MSG: Placeholder inside the box naming a session as it is started. #}
 				placeholder="{{ _('Name this session...') | forceescape }}">
 			<span class="icon is-small is-left"><i class="icon-pencil"></i></span>
 		</div>
 		{# Disabled until the box has something in it: naming is the whole point of
 		   starting one by hand, so there is nothing to fall back to. #}
-		<button id="start-session" class="button is-small is-success is-hidden" disabled>
+		<button id="start-session" class="button is-small is-success is-hidden"{% if not event_name %} disabled{% endif %}>
 			{# MSG: Button which starts a new play history session. #} {% trans %}Start session{% endtrans %}
 		</button>
 		<button id="rename-session" class="button is-small is-hidden">

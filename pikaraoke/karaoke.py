@@ -14,7 +14,9 @@ from flask_babel import _
 from qrcode.image.pure import PyPNGImage
 
 from pikaraoke.lib.download_manager import DownloadManager
+from pikaraoke.lib.evening_event import event_tonight
 from pikaraoke.lib.events import EventSystem
+from pikaraoke.lib.favorites import favorites_file
 from pikaraoke.lib.ffmpeg import (
     get_ffmpeg_version,
     is_transpose_enabled,
@@ -305,7 +307,11 @@ class Karaoke:
         )
 
         # Play history recording and reporting (subscribes to song_ended itself)
-        self.play_history = PlayHistoryManager(db=self.db, events=self.events)
+        self.play_history = PlayHistoryManager(
+            db=self.db,
+            events=self.events,
+            get_event_name=lambda: event_tonight(favorites_file()),
+        )
 
         # Initialize and start download manager
         self.download_manager = DownloadManager(
