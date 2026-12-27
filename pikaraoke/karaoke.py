@@ -11,12 +11,13 @@ from urllib.parse import urlsplit
 
 import qrcode
 from flask_babel import _
+from qrcode.constants import ERROR_CORRECT_L, ERROR_CORRECT_M
 from qrcode.image.pure import PyPNGImage
 
 from pikaraoke.lib.download_manager import DownloadManager
 from pikaraoke.lib.evening_event import event_tonight
 from pikaraoke.lib.events import EventSystem
-from pikaraoke.lib.favorites import favorites_file
+from pikaraoke.lib.favorites import favorites_file, songs_with_paths
 from pikaraoke.lib.ffmpeg import (
     get_ffmpeg_version,
     is_transpose_enabled,
@@ -28,15 +29,16 @@ from pikaraoke.lib.get_platform import (
     get_platform,
     is_raspberry_pi,
 )
+from pikaraoke.lib.internet_party import InternetParty, party_file
 from pikaraoke.lib.karaoke_database import KaraokeDatabase
 from pikaraoke.lib.keep_awake import KeepAwake
 from pikaraoke.lib.library_scanner import LibraryScanner, ScanResult
-from pikaraoke.lib.marks import MarkStore, blocked_file, marks_dir
+from pikaraoke.lib.marks import MarkStore, blocked_file, marks_dir, video_id
 from pikaraoke.lib.network import get_ip
 from pikaraoke.lib.play_history_manager import PlayHistoryManager
 from pikaraoke.lib.playback_controller import PlaybackController
 from pikaraoke.lib.preference_manager import PreferenceManager
-from pikaraoke.lib.queue_manager import QueueManager
+from pikaraoke.lib.queue_manager import QueueManager, real_singer
 from pikaraoke.lib.song_manager import SongManager
 from pikaraoke.lib.song_requests import SongRequests, requests_file
 from pikaraoke.lib.sound_manager import SoundManager
@@ -250,6 +252,13 @@ class Karaoke:
         # rename cannot land on a song that has left the queue but is not yet claimed.
         self._playback_lock = threading.Lock()
 
+        # Talks to the website only once app.py starts it.
+        self.internet_party = InternetParty(
+            party_file(),
+            get_queue=self.queue_for_website,
+            enqueue=self.enqueue_wish,
+            changed=self.guest_url_changed,
+        )
         self.generate_qr_code()
 
         # Set preferred language from command line if provided (persists to config)
@@ -464,16 +473,66 @@ class Karaoke:
             output += f"  {key}: {value}\n"
         logging.debug("\n\n" + output)
 
+    @property
+    def guest_url(self) -> str:
+        """Where the QR code leads: the website's party page or, normally, here."""
+        return self.internet_party.url or self.url
+
+    def guest_url_changed(self) -> None:
+        """Show guests the other address, on the TV and on the host's page."""
+        self.generate_qr_code()
+        if self.socketio:
+            self.socketio.emit("guest_url_changed", namespace="/")
+
+    def queue_for_website(self) -> dict[str, Any]:
+        """What the party page on the website shows: who sings and who is next."""
+
+        def entry(title: str | None, singer: str | None, path: str | None) -> dict[str, Any]:
+            return {
+                "title": (title or "")[:140],
+                "singer": (singer or "")[:90],
+                "video": video_id(path) if path else None,
+            }
+
+        now = self.playback_controller
+        return {
+            "playing": (
+                entry(now.now_playing, now.now_playing_user, now.now_playing_filename)
+                if now.now_playing
+                else None
+            ),
+            "songs": [
+                entry(item["title"], item["user"], item["file"])
+                for item in self.queue_manager.queue[:100]
+            ],
+        }
+
+    def enqueue_wish(self, singer: str, file: str) -> str | None:
+        """Queue a song a guest chose on the website. Returns why not, or None."""
+        path = songs_with_paths([{"file": file}], self.song_manager.songs)[0]["path"]
+        if path is None:
+            return "MISSING"
+        singer = real_singer(singer)
+        reason = self.queue_manager.refusal(path, singer)
+        if reason:
+            return reason
+        return None if self.queue_manager.enqueue(path, singer)[0] else "OTHER"
+
     def generate_qr_code(self) -> None:
         """Generate a QR code image for the web interface URL."""
         logging.debug("Generating URL QR code")
+        online = self.internet_party.url is not None
         qr = qrcode.QRCode(
             version=1,
+            # The website's address is long: fewer spare dots make bigger ones.
+            error_correction=ERROR_CORRECT_L if online else ERROR_CORRECT_M,
             box_size=1,
             border=4,
         )
-        qr.add_data(self.url)
+        qr.add_data(self.guest_url)
         qr.make()
+        # Its width on the TV: whole pixels per dot, and big enough for a phone.
+        self.qr_code_width = (qr.modules_count + 2 * qr.border) * 4 if online else 100
         img = qr.make_image(image_factory=PyPNGImage)
         # Use writable data directory instead of program directory.
         # Include the port so multiple instances on the same host don't

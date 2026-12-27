@@ -66,6 +66,22 @@ def get_score_phrases():
     return jsonify(_get_active_score_phrases(get_karaoke_instance()))
 
 
+def _guest_address(k: Karaoke) -> dict:
+    """The QR code of the moment and what stands next to it (fork addition)."""
+    online = k.internet_party.url is not None
+    return {
+        # MSG: Next to the QR code on the TV while guests join over the internet.
+        "text": _("No Wi-Fi needed: scan the code") if online else k.url,
+        "width": k.qr_code_width,
+    }
+
+
+@splash_bp.route("/splash/guest_address")
+def guest_address():
+    """For the TV, which never reloads."""
+    return jsonify(_guest_address(get_karaoke_instance()))
+
+
 @splash_bp.route("/splash")
 def splash():
     """Splash screen / player display for TV output."""
@@ -89,7 +105,7 @@ def splash():
         "splash.html",
         site_title=site_name,
         blank_page=True,
-        url=k.url,
+        guest=_guest_address(k),
         hostap_info=text,
         hide_url=k.hide_url,
         hide_session_name=k.hide_session_name,
