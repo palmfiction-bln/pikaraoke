@@ -4,7 +4,8 @@ At a place without a Wi-Fi everybody can join, a host switches to "Internet": th
 code on the TV then leads to the party's page on the website. This machine stays
 unreachable from outside. Every few seconds it asks the website itself (outgoing HTTPS
 with the key of the karaoke project's NUC sync) for new wishes, queues them by the
-host's rules, and reports what became of them and the queue. Without internet the TV
+host's rules, and reports what became of them and the queue. Guests can also search YouTube
+through it; a found video waits for a host like any guest's request. Without internet the TV
 goes back to the address in the Wi-Fi until the website answers again.
 """
 
@@ -19,6 +20,7 @@ import uuid
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
 from datetime import datetime, timedelta
+from functools import partial
 from pathlib import Path
 
 import requests
@@ -74,6 +76,10 @@ def _load(path: Path) -> dict | None:
     return {**{key: data[key] for key in texts}, "open": data.get("open") is True}
 
 
+def _in_background(work: Callable[[], None]) -> None:
+    threading.Thread(target=work, daemon=True).start()
+
+
 class InternetParty:
     """The party of this evening, and the thread that talks to the website."""
 
@@ -87,9 +93,15 @@ class InternetParty:
         post: Callable = requests.post,
         now: Callable[[], datetime] = datetime.now,
         clock: Callable[[], float] = time.monotonic,
+        search: Callable[[str], list[dict] | None] = lambda _: None,
+        ask: Callable[[str, str, str], str | None] = lambda *_: "CLOSED",
+        may_search: Callable[[], bool] = lambda: False,
+        spawn: Callable[[Callable[[], None]], None] = _in_background,
     ) -> None:
         """`enqueue` takes singer and file name and returns why not, or None.
-        `changed` is called when guests need another address."""
+        `changed` is called when guests need another address. `search` looks for
+        videos on YouTube (None: it failed), `ask` takes singer, YouTube id and
+        title and returns ASKED, why not, or None when the song is queued."""
         self._path = path
         self._get_queue = get_queue
         self._enqueue = enqueue
@@ -98,6 +110,12 @@ class InternetParty:
         self._post = post
         self._now = now
         self._clock = clock
+        self._search = search
+        self._ask = ask
+        self._may_search = may_search
+        self._spawn = spawn
+        # One search at a time, whatever guests ask for.
+        self._searching = threading.Lock()
         self._lock = threading.Lock()
         self._wake = threading.Event()
         self._party = _load(path)
@@ -111,6 +129,9 @@ class InternetParty:
         # an answer got lost.
         self._answers: dict[str, dict] = {}
         self._unsent: list[str] = []
+        # Searches: seen, and found but not sent yet.
+        self._searches: set[str] = set()
+        self._found: dict[str, list[dict] | None] = {}
 
     @property
     def url(self) -> str | None:
@@ -151,6 +172,7 @@ class InternetParty:
                     "evening": self._evening(),
                 }
                 self._answers, self._unsent, self._guests = {}, [], 0
+                self._searches, self._found = set(), {}
             self._party = {**party, "language": language, "open": True}
             self._status = CONNECTING
             self._last_answer = self._clock()
@@ -205,13 +227,15 @@ class InternetParty:
         if party is None or not (party["open"] or self._closing):
             return
         site = self._get_website()
-        sent = list(self._unsent)
-        answer = self._call(site, party, sent) if site else None
+        sent, found = list(self._unsent), dict(self._found)
+        answer = self._call(site, party, sent, found) if site else None
         if answer is None:
             self._no_answer(party)
             return
         with self._lock:
             self._unsent = [wish for wish in self._unsent if wish not in sent]
+            for search in found:
+                self._found.pop(search, None)
             if party is not self._party:
                 # Switched or a new code in the meantime: the next call is about that.
                 return
@@ -222,13 +246,19 @@ class InternetParty:
             self._status = ONLINE
             self._guests = answer["guests"]
         self._set_url(site[0] + answer["path"])
-        self._queue(answer["wishes"])
+        self._queue(answer["wishes"], ("singer", "file"), self._enqueue)
+        self._queue(answer.get("requests"), ("singer", "video", "title"), self._ask)
+        self._look_for(answer.get("searches"))
 
-    def _call(self, site: tuple[str, str], party: dict, sent: list[str]) -> dict | None:
+    def _call(
+        self, site: tuple[str, str], party: dict, sent: list[str], found: dict
+    ) -> dict | None:
         body = {
             "party": {key: party[key] for key in ("id", "secret", "name", "open")},
             "queue": self._get_queue(),
             "results": [{"id": wish, **self._answers[wish]} for wish in sent],
+            "maySearch": self._may_search(),
+            "found": [{"id": search, "videos": videos} for search, videos in found.items()],
         }
         try:
             response = self._post(
@@ -267,21 +297,47 @@ class InternetParty:
                 self._status = OFFLINE
             self._set_url(None)
 
-    def _queue(self, wishes: list) -> None:
+    def _queue(self, wishes: object, fields: tuple, decide: Callable) -> None:
         news = False
-        for wish in wishes:
+        for wish in wishes if isinstance(wishes, list) else []:
             if not isinstance(wish, dict) or not all(
-                isinstance(wish.get(key), str) for key in ("id", "singer", "file")
+                isinstance(wish.get(key), str) for key in ("id", *fields)
             ):
                 continue
             if wish["id"] not in self._answers:
-                reason = self._enqueue(wish["singer"], wish["file"])
+                reason = decide(*(wish[key] for key in fields))
                 self._answers[wish["id"]] = {"queued": reason is None, "reason": reason}
                 news = True
             self._unsent.append(wish["id"])
         if news:
             # Tell the guests right away.
             self._wake.set()
+
+    def _look_for(self, searches: object) -> None:
+        for search in searches if isinstance(searches, list) else []:
+            if not isinstance(search, dict) or not all(
+                isinstance(search.get(key), str) for key in ("id", "query")
+            ):
+                continue
+            if search["id"] not in self._searches:
+                self._searches.add(search["id"])
+                # It takes seconds; the queue goes on in the meantime.
+                self._spawn(partial(self._run_search, search["id"], search["query"]))
+
+    def _run_search(self, search: str, query: str) -> None:
+        with self._searching:
+            videos = None
+            # The host can switch it off while searches wait.
+            if self.is_open() and self._may_search():
+                try:
+                    videos = self._search(query)
+                except Exception:  # pylint: disable=broad-exception-caught
+                    logging.exception("A guest's search on YouTube failed")
+        with self._lock:
+            # Not for a party of another evening.
+            if search in self._searches:
+                self._found[search] = videos
+        self._wake.set()
 
     def _set_url(self, url: str | None) -> None:
         if url != self._url:

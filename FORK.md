@@ -89,7 +89,9 @@ a **Charts** tab, a **host password**, **marking videos** and **song requests**.
   `~/.config/karaoke-sync/config` and `token`, `PIKARAOKE_SYNC_CONFIG`), queues them by
   the host's rules and reports the queue. Nothing can reach this machine from outside.
   Without internet for 45 seconds the TV shows the Wi-Fi address until the website
-  answers again. "New code" shuts out everybody who does not scan it. The party ends when
+  answers again. Guests can also search YouTube there, as long as the switch on the
+  requests page allows it: this machine searches, and a chosen video waits for a host on
+  the requests page. "New code" shuts out everybody who does not scan it. The party ends when
   the host switches back, at the latest at 6 in the morning. Kept in
   `~/.local/share/karaoke-sync/internet-party.json` (`PIKARAOKE_PARTY_FILE`).
 

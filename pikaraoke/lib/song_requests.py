@@ -27,6 +27,11 @@ def requests_file() -> Path:
     return Path(os.environ.get("PIKARAOKE_REQUESTS_FILE") or DEFAULT_FILE)
 
 
+def is_video_id(text: str) -> bool:
+    """Whether this can be a YouTube id."""
+    return _YOUTUBE_ID.fullmatch(text) is not None
+
+
 def youtube_url(youtube_id: str) -> str:
     """The plain address of a video, built here and never taken from a guest."""
     return f"https://www.youtube.com/watch?v={youtube_id}"

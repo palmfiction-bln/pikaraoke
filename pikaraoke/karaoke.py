@@ -40,10 +40,20 @@ from pikaraoke.lib.playback_controller import PlaybackController
 from pikaraoke.lib.preference_manager import PreferenceManager
 from pikaraoke.lib.queue_manager import QueueManager, real_singer
 from pikaraoke.lib.song_manager import SongManager
-from pikaraoke.lib.song_requests import SongRequests, requests_file
+from pikaraoke.lib.song_requests import (
+    PENDING,
+    REJECTED,
+    SongRequests,
+    is_video_id,
+    requests_file,
+)
 from pikaraoke.lib.sound_manager import SoundManager
 from pikaraoke.lib.url_prefix import append_base_path_to_url
-from pikaraoke.lib.youtube_dl import get_youtubedl_version, upgrade_youtubedl
+from pikaraoke.lib.youtube_dl import (
+    get_search_results,
+    get_youtubedl_version,
+    upgrade_youtubedl,
+)
 from pikaraoke.version import __version__ as VERSION
 
 
@@ -258,6 +268,9 @@ class Karaoke:
             get_queue=self.queue_for_website,
             enqueue=self.enqueue_wish,
             changed=self.guest_url_changed,
+            search=self.search_for_website,
+            ask=self.ask_for_video,
+            may_search=self.song_requests.is_open,
         )
         self.generate_qr_code()
 
@@ -510,13 +523,52 @@ class Karaoke:
     def enqueue_wish(self, singer: str, file: str) -> str | None:
         """Queue a song a guest chose on the website. Returns why not, or None."""
         path = songs_with_paths([{"file": file}], self.song_manager.songs)[0]["path"]
-        if path is None:
-            return "MISSING"
+        return "MISSING" if path is None else self._enqueue_for_guest(singer, path)
+
+    def _enqueue_for_guest(self, singer: str, path: str) -> str | None:
         singer = real_singer(singer)
         reason = self.queue_manager.refusal(path, singer)
         if reason:
             return reason
         return None if self.queue_manager.enqueue(path, singer)[0] else "OTHER"
+
+    def search_for_website(self, query: str) -> list[dict[str, str]]:
+        """What a guest on the website finds on YouTube, without the videos hosts refused."""
+        blocked = self.marks.blocked()
+        return [
+            {
+                "video": found.video_id,
+                "title": found.title[:140],
+                "channel": found.channel[:90],
+                "duration": found.duration[:10],
+            }
+            for found in get_search_results(f"{query} karaoke")
+            if is_video_id(found.video_id)
+            and found.video_id not in blocked
+            and self.song_requests.status(found.video_id) != REJECTED
+        ]
+
+    def ask_for_video(self, singer: str, youtube_id: str, title: str) -> str | None:
+        """A guest on the website wants a video from YouTube: it waits for a host.
+        Returns ASKED, why not, or None when it was here already and is queued."""
+        if not is_video_id(youtube_id):
+            return "OTHER"
+        if not self.song_requests.is_open():
+            return "CLOSED"
+        if youtube_id in self.marks.blocked():
+            return "BLOCKED"
+        here = self.db.get_paths_by_youtube_ids([youtube_id]).get(youtube_id)
+        if here:
+            return self._enqueue_for_guest(singer, here)
+        known = self.song_requests.status(youtube_id)
+        if known == REJECTED:
+            return "REJECTED"
+        if known != PENDING:
+            if not self.song_requests.add(youtube_id, title, real_singer(singer)):
+                return "FULL"
+            if self.socketio:
+                self.socketio.emit("song_requests", self.song_requests.count(), namespace="/")
+        return "ASKED"
 
     def generate_qr_code(self) -> None:
         """Generate a QR code image for the web interface URL."""

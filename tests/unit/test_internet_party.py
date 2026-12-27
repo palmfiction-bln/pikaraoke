@@ -1,6 +1,7 @@
 """Tests for guests over the internet (fork addition)."""
 
 from datetime import datetime
+from functools import partial
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -9,6 +10,8 @@ import requests
 from pikaraoke.karaoke import Karaoke
 from pikaraoke.lib.internet_party import OFFLINE_SECONDS, InternetParty, website
 from pikaraoke.lib.queue_manager import real_singer
+from pikaraoke.lib.song_requests import SongRequests
+from pikaraoke.lib.youtube_dl import SearchResult
 from pikaraoke.routes.evening import evening_bp
 from tests.conftest import make_route_app
 
@@ -22,6 +25,7 @@ class Site:
     def __init__(self):
         self.calls = []
         self.wishes = []
+        self.more = {}
         self.status = 200
         self.down = False
 
@@ -29,7 +33,7 @@ class Site:
         self.calls.append((url, kwargs))
         if self.down:
             raise requests.ConnectionError("no route")
-        answer = {"path": PATH, "guests": 2, "wishes": self.wishes}
+        answer = {"path": PATH, "guests": 2, "wishes": self.wishes, **self.more}
         return MagicMock(status_code=self.status, json=lambda: answer)
 
     @property
@@ -47,6 +51,10 @@ class Evening:
         self.changed = MagicMock()
         self.now = datetime(2027, 1, 1, 21)
         self.seconds = 0.0
+        self.search = MagicMock(return_value=[{"video": "a" * 11}])
+        self.ask = MagicMock(return_value="ASKED")
+        self.may_search = True
+        self.later = []
         self.party = self.restart()
 
     def restart(self):
@@ -59,6 +67,10 @@ class Evening:
             post=self.site.post,
             now=lambda: self.now,
             clock=lambda: self.seconds,
+            search=self.search,
+            ask=self.ask,
+            may_search=lambda: self.may_search,
+            spawn=self.later.append,
         )
         return self.party
 
@@ -117,6 +129,45 @@ def test_a_refusal_goes_back(evening):
     evening.party.poll()
     evening.party.poll()
     assert evening.site.last["results"] == [{"id": "w1", "queued": False, "reason": "LIMIT"}]
+
+
+def test_a_search_runs_once_beside_the_queue(evening):
+    evening.party.open("P", "en")
+    evening.site.more = {"searches": [{"id": "s1", "query": "abba"}, {"id": 5}]}
+    evening.party.poll()
+    evening.party.poll()
+    assert evening.site.last["maySearch"] is True and evening.site.last["found"] == []
+    assert len(evening.later) == 1
+    evening.later.pop()()
+    evening.search.assert_called_once_with("abba")
+    evening.site.more = {}
+    evening.party.poll()
+    assert evening.site.last["found"] == [{"id": "s1", "videos": [{"video": "a" * 11}]}]
+    evening.party.poll()
+    assert evening.site.last["found"] == []
+
+
+@pytest.mark.parametrize("allowed", [True, False])
+def test_a_search_that_fails_or_is_switched_off(evening, allowed):
+    evening.party.open("P", "en")
+    evening.site.more = {"searches": [{"id": "s1", "query": "abba"}]}
+    evening.party.poll()
+    evening.search.side_effect = OSError
+    evening.may_search = allowed
+    evening.later.pop()()
+    assert evening.search.called == allowed
+    evening.party.poll()
+    assert evening.site.last["found"] == [{"id": "s1", "videos": None}]
+
+
+def test_a_video_waits_for_the_host(evening):
+    evening.party.open("P", "en")
+    request = {"id": "r1", "singer": "Anna", "video": "a" * 11, "title": "Song"}
+    evening.site.more = {"requests": [request]}
+    evening.party.poll()
+    evening.party.poll()
+    evening.ask.assert_called_once_with("Anna", "a" * 11, "Song")
+    assert evening.site.last["results"] == [{"id": "r1", "queued": False, "reason": "ASKED"}]
 
 
 def test_without_internet_the_wifi_address_comes_back(evening):
@@ -209,11 +260,36 @@ def test_wishes_follow_the_rules_of_the_queue():
     k.song_manager.songs = ["/songs/" + WISH["file"]]
     k.queue_manager.refusal.return_value = None
     k.queue_manager.enqueue.return_value = [True, "ok"]
+    k._enqueue_for_guest = partial(Karaoke._enqueue_for_guest, k)
     assert Karaoke.enqueue_wish(k, "Anna", "other.mp4") == "MISSING"
     assert Karaoke.enqueue_wish(k, "Anna", WISH["file"]) is None
     k.queue_manager.enqueue.assert_called_once_with("/songs/" + WISH["file"], "Anna")
     k.queue_manager.refusal.return_value = "DUPLICATE"
     assert Karaoke.enqueue_wish(k, "Anna", WISH["file"]) == "DUPLICATE"
+
+
+def test_what_happens_to_a_video_from_youtube(tmp_path):
+    new, bad, here = "a" * 11, "b" * 11, "c" * 11
+    store = SongRequests(tmp_path / "requests.json")
+    k = MagicMock(song_requests=store)
+    k.marks.blocked.return_value = {bad}
+    k.db.get_paths_by_youtube_ids.side_effect = lambda ids: {here: "/x"} if ids == [here] else {}
+    k._enqueue_for_guest.return_value = None
+    ask = partial(Karaoke.ask_for_video, k, "Randomizer")
+    assert ask("--exec=rm", "x") == "OTHER"
+    assert ask(bad, "x") == "BLOCKED"
+    assert ask(here, "x") is None
+    assert ask(new, "Song") == ask(new, "Song") == "ASKED"
+    assert [(s["title"], s["user"]) for s in store.pending()] == [("Song", "Randomizer (Internet)")]
+    store.reject(new)
+    assert ask(new, "Song") == "REJECTED"
+    results = [SearchResult("T", "u", i, "C", "3:20") for i in (new, bad, here, "odd")]
+    with patch("pikaraoke.karaoke.get_search_results", return_value=results) as search:
+        found = Karaoke.search_for_website(k, "abba")
+    search.assert_called_once_with("abba karaoke")
+    assert found == [{"video": here, "title": "T", "channel": "C", "duration": "3:20"}]
+    store.set_open(False)
+    assert ask(here, "x") == "CLOSED"
 
 
 @pytest.fixture
