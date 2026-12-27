@@ -2634,3 +2634,42 @@ msgstr "Sprüche speichern"
 
 msgid "Menu"
 msgstr "Menü"
+
+msgid "No Wi-Fi needed: scan the code"
+msgstr "Kein WLAN nötig: Code scannen"
+
+msgid "Karaoke evening"
+msgstr "Karaoke-Abend"
+
+msgid "Wi-Fi"
+msgstr "WLAN"
+
+msgid "Internet"
+msgstr "Internet"
+
+msgid "Guests join the same Wi-Fi as this machine and scan the code."
+msgstr "Die Gäste gehen in dasselbe WLAN wie dieses Gerät und scannen den Code."
+
+msgid "Guests scan the code with mobile data, no Wi-Fi needed. They can queue songs, nothing else."
+msgstr "Die Gäste scannen den Code mit mobilen Daten, ganz ohne WLAN. Sie können Lieder einreihen, sonst nichts."
+
+msgid "Guests who joined: %(count)s"
+msgstr "Gäste mit Namen: %(count)s"
+
+msgid "No internet right now. Until it is back, the code leads into the Wi-Fi."
+msgstr "Gerade kein Internet. Bis es wieder da ist, führt der Code ins WLAN."
+
+msgid "The website refuses this machine. Please tell the admin. The code leads into the Wi-Fi."
+msgstr "Die Webseite lehnt dieses Gerät ab. Sag bitte dem Admin Bescheid. Der Code führt ins WLAN."
+
+msgid "Connecting to the website…"
+msgstr "Verbinde mit der Webseite …"
+
+msgid "Someone has the code who should not? A new code shuts out everybody until they scan it on the TV."
+msgstr "Hat jemand den Code, der ihn nicht haben soll? Mit einem neuen Code sind alle draußen, bis sie ihn am Fernseher scannen."
+
+msgid "New code"
+msgstr "Neuer Code"
+
+msgid "For hosts, in the Wi-Fi:"
+msgstr "Für Hosts, im WLAN:"

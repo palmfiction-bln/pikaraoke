@@ -24,6 +24,8 @@
       socketConnectionLost: {{ _('Connection lost. Is the server still running?') | tojson }},
       unsupportedBrowser: {{ _('This browser is not fully supported. You may experience streaming issues. Please use Chrome/Safari/Firefox/Edge for best results.') | tojson }},
     },
+    guestAddressUrl: "{{ url_for('splash.guest_address') }}",
+    qrCodeUrl: "{{ url_for('images.qrcode') }}",
     scorePhrasesUrl: "{{ url_for('splash.get_score_phrases') }}",
   };
 </script>
@@ -75,13 +77,14 @@
 <div id="bottom-container" class="overlay">
   <div id="qr-code"{% if hide_url %} style="display: none"{% endif %}>
     <img
+      class="guest-qr"
       src="{{ url_for('images.qrcode') }}"
-      width="100px"
+      width="{{ guest.width }}"
       style="image-rendering: pixelated"
       alt="qrcode"
     />
     <div class="is-size-6 stroke">
-      <div>&nbsp;{{ url }}</div>
+      <div>&nbsp;<span class="guest-text">{{ guest.text }}</span></div>
     </div>
   </div>
   <div></div>
@@ -185,9 +188,9 @@
     <div id="dvd">
       <div id="screensaver-qr"{% if hide_url %} style="display: none"{% endif %}>
         <div style="text-align: right">
-          <img src="{{ url_for('images.qrcode') }}" width="30%" height="30%" />
+          <img class="guest-qr" src="{{ url_for('images.qrcode') }}" width="30%" height="30%" />
         </div>
-        <div>{{ hostap_info[0] }}<br />{{ url }}</div>
+        <div>{{ hostap_info[0] }}<br /><span class="guest-text">{{ guest.text }}</span></div>
       </div>
     </div>
   </div>

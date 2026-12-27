@@ -43,6 +43,21 @@
 			}
 		});
 
+		// Guests over Wi-Fi or internet: this part of the page follows the machine.
+		function showInvite(page) {
+			$("#invite-box").html($("<div>").html($.parseHTML(page)).find("#invite-box").html());
+		}
+		$("#invite-box").on("click", ".evening-guests", function () {
+			$(this).addClass("is-loading");
+			$.post("{{ url_for('evening.guests') }}", { way: this.dataset.way }).done(showInvite);
+		});
+		clearInterval(window.eveningInvite);
+		window.eveningInvite = setInterval(function () {
+			if (!document.getElementById("invite-box")) return clearInterval(window.eveningInvite);
+			if (document.hidden || !$("#invite-box [data-way=new-code]").length) return;
+			$.get("{{ url_for('evening.evening') }}").done(showInvite);
+		}, 3000);
+
 		const $sync = $("#sync-library-btn");
 		$sync.on("click", function () {
 			$sync.addClass("is-loading").prop("disabled", true);
@@ -99,10 +114,44 @@
 </label>
 
 {# MSG: Section of the host's page: how guests reach this website. #}
-<h3 class="mt-5">{% trans %}Invite guests{% endtrans %}</h3>
-<div class="has-text-centered">
-	<img width="220" src="{{ url_for('images.qrcode') }}" alt="" style="image-rendering: pixelated" />
-	<p class="has-text-warning">{{ url }}</p>
+<h3 class="mt-5" id="invite">{% trans %}Invite guests{% endtrans %}</h3>
+<div id="invite-box">
+	{% set online = party.is_open() %}
+	{% if party.is_available() or online %}
+	<div class="buttons has-addons is-centered mb-3">
+		{# MSG: Button: guests join over the Wi-Fi of this place. #}
+		<button type="button" class="button evening-guests {% if not online %}is-success is-selected{% endif %}" data-way="wifi" aria-pressed="{{ 'false' if online else 'true' }}">{% trans %}Wi-Fi{% endtrans %}</button>
+		{# MSG: Button: guests join over the internet, with mobile data. #}
+		<button type="button" class="button evening-guests {% if online %}is-success is-selected{% endif %}" data-way="internet" aria-pressed="{{ 'true' if online else 'false' }}">{% trans %}Internet{% endtrans %}</button>
+	</div>
+	{% endif %}
+	<p class="mb-3">
+		{% if not online %}
+		{% trans %}Guests join the same Wi-Fi as this machine and scan the code.{% endtrans %}
+		{% elif party.status == "online" %}
+		{% trans %}Guests scan the code with mobile data, no Wi-Fi needed. They can queue songs, nothing else.{% endtrans %}
+		{% trans count=party.guests %}Guests who joined: {{ count }}{% endtrans %}
+		{% elif party.status == "offline" %}
+		{% trans %}No internet right now. Until it is back, the code leads into the Wi-Fi.{% endtrans %}
+		{% elif party.status == "refused" %}
+		{% trans %}The website refuses this machine. Please tell the admin. The code leads into the Wi-Fi.{% endtrans %}
+		{% else %}
+		{% trans %}Connecting to the website…{% endtrans %}
+		{% endif %}
+	</p>
+	<div class="has-text-centered">
+		<img width="220" src="{{ url_for('images.qrcode') }}?{{ range(1, 1000000) | random }}" alt="" style="image-rendering: pixelated" />
+		{% if not party.url %}
+		<p class="has-text-warning">{{ url }}</p>
+		{% endif %}
+	</div>
+	{% if online %}
+	<p class="mt-3">
+		{% trans %}Someone has the code who should not? A new code shuts out everybody until they scan it on the TV.{% endtrans %}
+	</p>
+	<button type="button" class="button is-small evening-guests" data-way="new-code">{% trans %}New code{% endtrans %}</button>
+	<p class="mt-3">{% trans %}For hosts, in the Wi-Fi:{% endtrans %} <span class="has-text-warning">{{ url }}</span></p>
+	{% endif %}
 </div>
 
 {# MSG: Section of the host's page about the computer itself. #}

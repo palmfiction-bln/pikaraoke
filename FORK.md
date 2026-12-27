@@ -82,6 +82,17 @@ a **Charts** tab, a **host password**, **marking videos** and **song requests**.
 
 - A video marked as bad cannot be downloaded again here, by nobody.
 
+- **Guests over the internet**: for places without a Wi-Fi everybody can join, a host
+  switches from "Wi-Fi" to "Internet" on the page "Evening and machine". The QR code on
+  the TV then leads to the party's page on the website. Every 4 seconds the machine asks
+  the website for wishes (outgoing HTTPS; address and key from the NUC sync's
+  `~/.config/karaoke-sync/config` and `token`, `PIKARAOKE_SYNC_CONFIG`), queues them by
+  the host's rules and reports the queue. Nothing can reach this machine from outside.
+  Without internet for 45 seconds the TV shows the Wi-Fi address until the website
+  answers again. "New code" shuts out everybody who does not scan it. The party ends when
+  the host switches back, at the latest at 6 in the morning. Kept in
+  `~/.local/share/karaoke-sync/internet-party.json` (`PIKARAOKE_PARTY_FILE`).
+
 ## Files of the fork
 
 - `pikaraoke/lib/favorites.py`: reading the file, codes, the wrong-code limit
@@ -107,6 +118,11 @@ a **Charts** tab, a **host password**, **marking videos** and **song requests**.
 - event names: `lib/evening_event.py`, the hooks in `lib/play_history_manager.py`
   (`EVENT_SESSION_KEY`), `routes/sessions.py`, `templates/sessions.html`,
   `tests/unit/test_evening_event.py`
+- guests over the internet: `lib/internet_party.py`, `tests/unit/test_internet_party.py`,
+  `guest_url`, `queue_for_website`, `enqueue_wish` and the QR code in `karaoke.py`,
+  `refusal` in `lib/queue_manager.py`, the start in `app.py`, `/evening/guests` in
+  `routes/evening.py` with `templates/evening.html`, `/splash/guest_address` in
+  `routes/splash.py` with `templates/splash.html` and `static/js/splash.js`
 - small hooks: the nav link in `templates/base.html`, the blueprint in
   `app.py`, the endpoint in `tests/conftest.py`, German texts at the end of
   `translations/de_DE/LC_MESSAGES/messages.po`

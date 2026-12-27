@@ -331,6 +331,13 @@ def main() -> None:
     k.events.on("download_started", _broadcast_in_context("download_started"))
     k.events.on("download_stopped", _broadcast_in_context("download_stopped"))
 
+    # Guests over the internet: messages about their songs in the host's language.
+    k.internet_party.start(
+        lambda language: app.test_request_context(
+            headers={"Accept-Language": language.replace("_", "-")}
+        )
+    )
+
     admin_auth = AdminAuth(k.preferences)
     app.secret_key = admin_auth.secret_key
     app.config["ADMIN_AUTH"] = admin_auth

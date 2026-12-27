@@ -573,8 +573,18 @@ const applyPreferencesReset = (defaults) => {
   Object.entries(defaults).forEach(([key, value]) => applyPreferenceUpdate({ key, value }));
 };
 
+// Fork addition: where guests go, here or on the website. The splash never reloads.
+const updateGuestAddress = () => {
+  $.getJSON(PikaraokeConfig.guestAddressUrl, (guest) => {
+    $(".guest-text").text(guest.text);
+    $(".guest-qr").attr("src", `${PikaraokeConfig.qrCodeUrl}?${Date.now()}`);
+    $("#qr-code .guest-qr").attr("width", guest.width);
+  });
+};
+
 const setupSocketEvents = () => {
   socket.on('connect', () => {
+    updateGuestAddress();
     console.log('Socket connected');
     socket.emit("register_splash");
   });
@@ -648,6 +658,8 @@ const setupSocketEvents = () => {
     }
   });
   socket.on("now_playing", handleNowPlayingUpdate);
+  // Fork addition: a host switched guests between Wi-Fi and internet.
+  socket.on("guest_url_changed", updateGuestAddress);
   socket.on("preferences_update", applyPreferenceUpdate);
   socket.on("preferences_reset", applyPreferencesReset);
   socket.on("score_phrases_update", (phrases) => { scoreReviews = phrases; });

@@ -20,6 +20,11 @@ from pikaraoke.lib.preference_manager import PreferenceManager
 _PLACEHOLDER_SINGERS = frozenset({"pikaraoke", "randomizer"})
 
 
+def real_singer(name: str) -> str:
+    """A guest's name that never counts as one of the system's (fork addition)."""
+    return f"{name} (Internet)" if name.strip().lower() in _PLACEHOLDER_SINGERS else name
+
+
 class QueueManager:
     """Manages the song queue: enqueueing, editing, reordering, and fair queue logic."""
 
@@ -58,6 +63,14 @@ class QueueManager:
             1 if now_playing_user and now_playing_user.lower() == singer else 0
         )
         return count >= int(limit)
+
+    def refusal(self, song_path: str, user: str) -> str | None:
+        """Why enqueue() would refuse a song, as a word for the website (fork addition)."""
+        if self._is_blocked and self._is_blocked(song_path):
+            return "BLOCKED"
+        if self.is_song_in_queue(song_path):
+            return "DUPLICATE"
+        return "LIMIT" if self.is_user_limited(user) else None
 
     def _resolve_title(self, song_path: str) -> str:
         """Get a display title from a song path."""
