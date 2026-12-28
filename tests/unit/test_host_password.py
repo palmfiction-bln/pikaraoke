@@ -11,12 +11,13 @@ from pikaraoke.lib.current_app import area, areas
 from pikaraoke.lib.preference_manager import PreferenceManager
 from pikaraoke.routes.admin import admin_bp
 from pikaraoke.routes.controller import controller_bp
+from pikaraoke.routes.evening import evening_bp
 from pikaraoke.routes.files import files_bp
 from pikaraoke.routes.preferences import HOST_PREFERENCES, preferences_bp
 from pikaraoke.routes.queue import queue_bp
 from pikaraoke.routes.sessions_api import sessions_api_bp
 
-MODULES = ["admin", "controller", "files", "preferences", "queue", "sessions_api"]
+MODULES = ["admin", "controller", "evening", "files", "preferences", "queue", "sessions_api"]
 
 
 @pytest.fixture
@@ -36,6 +37,7 @@ def app(auth):
     for blueprint in (
         admin_bp,
         controller_bp,
+        evening_bp,
         files_bp,
         preferences_bp,
         queue_bp,
@@ -52,6 +54,7 @@ def karaoke():
     k = MagicMock()
     k.play_history.get_singers.return_value = []
     k.queue_manager.reorder.return_value = True
+    k.internet_party.party_id = "p1"
     patches = [
         patch(f"pikaraoke.routes.{name}.{attribute}", value)
         for name in MODULES
@@ -60,6 +63,10 @@ def karaoke():
             ("broadcast_event", MagicMock()),
         )
         if hasattr(__import__(f"pikaraoke.routes.{name}", fromlist=["x"]), attribute)
+    ]
+    patches += [
+        patch("pikaraoke.lib.current_app.get_karaoke_instance", lambda: k),
+        patch("pikaraoke.routes.evening.time.sleep"),
     ]
     for p in patches:
         p.start()
@@ -215,3 +222,38 @@ def test_without_a_password_phones_start_as_guests(client, karaoke, auth):
     auth.set_password("")
     with client.application.test_request_context():
         assert (area(), areas()) == ("guest", ("guest", "host", "admin"))
+
+
+CODE = "c" * 43
+
+
+def test_a_host_comes_from_the_website(client, karaoke, auth):
+    # The website's answer with the code arrives a moment later.
+    karaoke.internet_party.use_login.side_effect = [False, False, True]
+    assert client.get(f"/host-login/{CODE}").status_code == 302
+    assert client.post("/skip").status_code == 302
+    # Loading the page again needs no new code.
+    client.get(f"/host-login/{CODE}")
+    assert karaoke.internet_party.use_login.call_count == 3
+    client.post("/change_preferences", data={"pref": "volume", "val": "1"})
+    karaoke.preferences.set.assert_not_called()
+    # Another evening, or another host password: over.
+    karaoke.internet_party.party_id = "p2"
+    assert client.post("/skip").status_code == 403
+    karaoke.internet_party.party_id = "p1"
+    assert client.post("/skip").status_code == 302
+    auth.set_host_password("other")
+    assert client.post("/skip").status_code == 403
+
+
+@pytest.mark.parametrize("code", [CODE, "short"])
+def test_a_wrong_code_opens_nothing(client, karaoke, code):
+    karaoke.internet_party.use_login.return_value = False
+    assert client.get(f"/host-login/{code}").status_code == 302
+    assert client.post("/skip").status_code == 403
+
+
+def test_logging_out_ends_it_too(client, karaoke):
+    client.get(f"/host-login/{CODE}")
+    client.post("/logout")
+    assert client.post("/skip").status_code == 403

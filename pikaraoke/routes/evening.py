@@ -1,14 +1,26 @@
 """What a host needs to run an evening without the admin (fork addition)."""
 
 import os
+import re
+import time
 
 import flask_babel
-from flask import Blueprint, jsonify, redirect, render_template, request, url_for
+from flask import (
+    Blueprint,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 
 from pikaraoke.lib.current_app import (
     get_admin_auth,
     get_karaoke_instance,
     get_site_name,
+    host_link,
     is_host,
 )
 from pikaraoke.lib.get_platform import is_linux, is_running_in_docker
@@ -16,6 +28,9 @@ from pikaraoke.lib.get_platform import is_linux, is_running_in_docker
 _ = flask_babel.gettext
 
 evening_bp = Blueprint("evening", __name__)
+
+# The code usually arrives a moment after the host: this machine asks every 4 seconds.
+_LOGIN_TRIES, _LOGIN_PAUSE = 24, 0.5
 
 
 @evening_bp.route("/evening")
@@ -59,3 +74,27 @@ def guests():
     elif way == "new-code":
         k.internet_party.new_code()
     return redirect(url_for("evening.evening"))
+
+
+@evening_bp.route("/host-login/<code>")
+def host_login(code):
+    """A host comes from "Party steuern" on the website, with a code that works once."""
+    party = get_karaoke_instance().internet_party
+    # Already here: the page was loaded again.
+    welcome = session.get("host_link") == host_link()
+    if not welcome and re.fullmatch(r"[A-Za-z0-9_-]{43}", code) and party.is_open():
+        for attempt in range(_LOGIN_TRIES):
+            if attempt:
+                time.sleep(_LOGIN_PAUSE)
+            welcome = party.use_login(code)
+            if welcome:
+                break
+    if welcome:
+        session["host_link"] = host_link()
+        session["area"] = "host"
+        session.permanent = True
+        flash(_("Host mode granted!"), "is-success")
+    else:
+        # MSG: Shown to a host whose link from the website is too old or already used.
+        flash(_("This link no longer works. Tap the button on the website again."), "is-danger")
+    return redirect(url_for("home.home"))

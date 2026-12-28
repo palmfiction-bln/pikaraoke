@@ -265,6 +265,7 @@ def logout():
     """Log out of admin mode."""
     session.pop("admin", None)
     session.pop("host", None)
+    session.pop("host_link", None)
     session.pop("area", None)
     # MSG: Message shown after logging out as admin successfully
     flash(_("Logged out of admin mode!"), "is-success")

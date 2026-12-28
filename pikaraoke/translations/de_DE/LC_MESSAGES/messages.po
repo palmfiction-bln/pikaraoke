@@ -2682,3 +2682,6 @@ msgstr "Moderation: Das nächste Lied wartet, bis du es startest"
 
 msgid "Start the next song"
 msgstr "Nächstes Lied starten"
+
+msgid "This link no longer works. Tap the button on the website again."
+msgstr "Dieser Link gilt nicht mehr. Tipp auf der Webseite noch einmal auf den Knopf."

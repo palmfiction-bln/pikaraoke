@@ -9,6 +9,7 @@ through it; a found video waits for a host like any guest's request. Without int
 goes back to the address in the Wi-Fi until the website answers again.
 """
 
+import hashlib
 import json
 import logging
 import os
@@ -38,6 +39,8 @@ TIMEOUT_SECONDS = 10
 OFFLINE_SECONDS = 45
 # In the morning an evening is over once nobody has sung for this long.
 IDLE_SECONDS = 60 * 60
+# A host who taps "Party steuern" on the website has this long to arrive here.
+LOGIN_SECONDS = 120
 
 # For the host's page.
 OFF, CONNECTING, ONLINE, OFFLINE, REFUSED = "off", "connecting", "online", "offline", "refused"
@@ -101,12 +104,14 @@ class InternetParty:
         may_search: Callable[[], bool] = lambda: False,
         spawn: Callable[[Callable[[], None]], None] = _in_background,
         get_name: Callable[[], str | None] = lambda: None,
+        get_control: Callable[[], str | None] = lambda: None,
     ) -> None:
         """`enqueue` takes singer and file name and returns why not, or None.
         `changed` is called when guests need another address. `search` looks for
         videos on YouTube (None: it failed), `ask` takes singer, YouTube id and
         title and returns ASKED, why not, or None when the song is queued.
-        `get_name` is the name of this evening, if it has one."""
+        `get_name` is the name of this evening, if it has one, `get_control` this
+        machine's address in the Wi-Fi, for hosts."""
         self._path = path
         self._get_queue = get_queue
         self._enqueue = enqueue
@@ -120,6 +125,7 @@ class InternetParty:
         self._may_search = may_search
         self._spawn = spawn
         self._get_name = get_name
+        self._get_control = get_control
         # One search at a time, whatever guests ask for.
         self._searching = threading.Lock()
         self._lock = threading.Lock()
@@ -140,6 +146,13 @@ class InternetParty:
         # Searches: seen, and found but not sent yet.
         self._searches: set[str] = set()
         self._found: dict[str, list[dict] | None] = {}
+        # Hosts on their way from the website: SHA-256 of the code, valid until.
+        self._logins: dict[str, float] = {}
+
+    @property
+    def party_id(self) -> str | None:
+        """The same for the whole evening, also after a new code for guests."""
+        return self._party["id"] if self._party else None
 
     @property
     def url(self) -> str | None:
@@ -184,7 +197,7 @@ class InternetParty:
 
     def _new_party(self) -> dict:
         self._answers, self._unsent, self._guests = {}, [], 0
-        self._searches, self._found = set(), {}
+        self._searches, self._found, self._logins = set(), {}, {}
         return {
             "id": str(uuid.uuid4()),
             "secret": secrets.token_urlsafe(16),
@@ -282,6 +295,7 @@ class InternetParty:
             self._last_answer = self._clock()
             self._status = ONLINE
             self._guests = answer["guests"]
+            self._take_logins(answer.get("logins"))
         self._set_url(site[0] + answer["path"])
         self._queue(answer["wishes"], ("singer", "file"), self._enqueue)
         self._queue(answer.get("requests"), ("singer", "video", "title"), self._ask)
@@ -295,6 +309,7 @@ class InternetParty:
             "queue": self._get_queue(),
             "results": [{"id": wish, **self._answers[wish]} for wish in sent],
             "maySearch": self._may_search(),
+            "control": self._get_control(),
             "found": [{"id": search, "videos": videos} for search, videos in found.items()],
         }
         try:
@@ -325,6 +340,21 @@ class InternetParty:
             logging.error("The website's answer about the party makes no sense")
             return None
         return answer
+
+    def _take_logins(self, logins: object) -> None:
+        for digest in logins if isinstance(logins, list) else []:
+            # Kept after use: the website sends each one several times.
+            if isinstance(digest, str) and digest not in self._logins:
+                self._logins[digest] = self._clock() + LOGIN_SECONDS
+
+    def use_login(self, code: str) -> bool:
+        """Whether the website has sent a host here with this code. Works once."""
+        digest = hashlib.sha256(code.encode()).hexdigest()
+        with self._lock:
+            if self._clock() >= self._logins.get(digest, float("-inf")):
+                return False
+            self._logins[digest] = float("-inf")
+            return True
 
     def _no_answer(self, party: dict) -> None:
         if party is not self._party or not party["open"]:

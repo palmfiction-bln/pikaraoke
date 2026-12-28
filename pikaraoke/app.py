@@ -338,6 +338,8 @@ def main() -> None:
         )
     )
 
+    k.event_settings.start()
+
     admin_auth = AdminAuth(k.preferences)
     app.secret_key = admin_auth.secret_key
     app.config["ADMIN_AUTH"] = admin_auth

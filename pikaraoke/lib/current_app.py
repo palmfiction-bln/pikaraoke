@@ -29,7 +29,16 @@ def _highest_area() -> str:
         return "admin"
     if auth.is_host_password_set() and session.get("host") == auth.host_session_token:
         return "host"
+    if session.get("host_link") and session["host_link"] == host_link():
+        return "host"
     return "guest"
+
+
+def host_link() -> str:
+    """What a session keeps that came with "Party steuern" from the website. It ends
+    with the evening, and when somebody changes the host password."""
+    party = get_karaoke_instance().internet_party.party_id
+    return f"{party}:{get_admin_auth().host_session_token}"
 
 
 def areas() -> tuple[str, ...]:
