@@ -44,13 +44,20 @@ class DownloadBody(Schema):
 
 @search_bp.before_request
 def require_open_search():
-    """Fork addition: a host can switch the YouTube search off for guests."""
-    if get_karaoke_instance().song_requests.is_open() or is_host():
+    """Fork addition: guests search YouTube only if a host allows it, and only while
+    the machine is on the internet."""
+    k = get_karaoke_instance()
+    if k.guests_may_search() or is_host():
         return None
     # MSG: Shown to a guest when the host has switched off adding songs from YouTube.
     message = _(
         "The host has switched off adding new songs. Pick one from the charts or the songs."
     )
+    if k.song_requests.is_open():
+        # MSG: Shown to a guest in the Wi-Fi while the machine is not set to "Internet".
+        message = _(
+            "Without internet there are no new songs. Pick one from the charts or the songs."
+        )
     if request.endpoint == "search.search":
         flash(message, "is-warning")
         return redirect(url_for("files.browse"))

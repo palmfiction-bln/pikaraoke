@@ -8,7 +8,12 @@ import pytest
 import requests
 
 from pikaraoke.karaoke import Karaoke
-from pikaraoke.lib.internet_party import OFFLINE_SECONDS, InternetParty, website
+from pikaraoke.lib.internet_party import (
+    IDLE_SECONDS,
+    OFFLINE_SECONDS,
+    InternetParty,
+    website,
+)
 from pikaraoke.lib.queue_manager import real_singer
 from pikaraoke.lib.song_requests import SongRequests
 from pikaraoke.lib.youtube_dl import SearchResult
@@ -55,12 +60,14 @@ class Evening:
         self.ask = MagicMock(return_value="ASKED")
         self.may_search = True
         self.later = []
+        self.name = None
+        self.queue = {"playing": None, "songs": []}
         self.party = self.restart()
 
     def restart(self):
         self.party = InternetParty(
             self.path,
-            get_queue=lambda: {"playing": None, "songs": []},
+            get_queue=lambda: self.queue,
             enqueue=self.enqueue,
             changed=self.changed,
             get_website=lambda: ("https://site.example", "key"),
@@ -71,6 +78,7 @@ class Evening:
             ask=self.ask,
             may_search=lambda: self.may_search,
             spawn=self.later.append,
+            get_name=lambda: self.name,
         )
         return self.party
 
@@ -87,7 +95,8 @@ def test_nothing_is_sent_until_a_host_switches(evening):
 
 
 def test_open_shows_the_address_once_the_website_answers(evening):
-    evening.party.open(" New Year ", "de_DE")
+    evening.name = " New Year "
+    evening.party.open("de_DE")
     assert evening.party.url is None and evening.party.status == "connecting"
     evening.party.poll()
     url, call = evening.site.calls[0]
@@ -103,7 +112,7 @@ def test_open_shows_the_address_once_the_website_answers(evening):
 
 
 def test_a_wish_is_queued_once_and_answered(evening):
-    evening.party.open("P", "en")
+    evening.party.open("en")
     evening.site.wishes = [WISH, {"id": 5}, "x"]
     evening.party.poll()
     evening.enqueue.assert_called_once_with("Anna", WISH["file"])
@@ -124,7 +133,7 @@ def test_a_wish_is_queued_once_and_answered(evening):
 
 def test_a_refusal_goes_back(evening):
     evening.enqueue.return_value = "LIMIT"
-    evening.party.open("P", "en")
+    evening.party.open("en")
     evening.site.wishes = [WISH]
     evening.party.poll()
     evening.party.poll()
@@ -132,7 +141,7 @@ def test_a_refusal_goes_back(evening):
 
 
 def test_a_search_runs_once_beside_the_queue(evening):
-    evening.party.open("P", "en")
+    evening.party.open("en")
     evening.site.more = {"searches": [{"id": "s1", "query": "abba"}, {"id": 5}]}
     evening.party.poll()
     evening.party.poll()
@@ -149,7 +158,7 @@ def test_a_search_runs_once_beside_the_queue(evening):
 
 @pytest.mark.parametrize("allowed", [True, False])
 def test_a_search_that_fails_or_is_switched_off(evening, allowed):
-    evening.party.open("P", "en")
+    evening.party.open("en")
     evening.site.more = {"searches": [{"id": "s1", "query": "abba"}]}
     evening.party.poll()
     evening.search.side_effect = OSError
@@ -161,7 +170,7 @@ def test_a_search_that_fails_or_is_switched_off(evening, allowed):
 
 
 def test_a_video_waits_for_the_host(evening):
-    evening.party.open("P", "en")
+    evening.party.open("en")
     request = {"id": "r1", "singer": "Anna", "video": "a" * 11, "title": "Song"}
     evening.site.more = {"requests": [request]}
     evening.party.poll()
@@ -171,7 +180,7 @@ def test_a_video_waits_for_the_host(evening):
 
 
 def test_without_internet_the_wifi_address_comes_back(evening):
-    evening.party.open("P", "en")
+    evening.party.open("en")
     evening.party.poll()
     evening.site.down = True
     evening.seconds = OFFLINE_SECONDS - 1
@@ -188,14 +197,14 @@ def test_without_internet_the_wifi_address_comes_back(evening):
 @pytest.mark.parametrize("status, expected", [(403, "refused"), (302, "refused"), (502, "offline")])
 def test_a_refusing_website(evening, status, expected):
     evening.site.status = status
-    evening.party.open("P", "en")
+    evening.party.open("en")
     evening.seconds = OFFLINE_SECONDS
     evening.party.poll()
     assert evening.party.url is None and evening.party.status == expected
 
 
 def test_closing_is_told_until_it_arrives(evening):
-    evening.party.open("P", "en")
+    evening.party.open("en")
     evening.party.poll()
     evening.party.close()
     assert evening.party.url is None and evening.party.status == "off"
@@ -212,12 +221,12 @@ def test_closing_is_told_until_it_arrives(evening):
 
 
 def test_same_party_all_evening_and_a_new_one_the_next(evening):
-    evening.party.open("P", "en")
+    evening.party.open("en")
     evening.party.poll()
     first = evening.site.last["party"]
     evening.party.close()
     evening.now = datetime(2027, 1, 2, 3)
-    evening.restart().open("P", "en")
+    evening.restart().open("en")
     evening.party.poll()
     assert evening.site.last["party"] == first
     evening.party.new_code()
@@ -225,13 +234,51 @@ def test_same_party_all_evening_and_a_new_one_the_next(evening):
     evening.party.poll()
     assert evening.site.last["party"]["id"] == first["id"]
     assert evening.site.last["party"]["secret"] != first["secret"]
-    # At six in the morning it is over by itself, also after a restart.
-    evening.now = datetime(2027, 1, 2, 7)
-    evening.restart().poll()
-    assert evening.site.last["party"]["open"] is False and not evening.party.is_open()
-    evening.party.open("P", "en")
+
+
+def test_internet_stays_on_with_a_new_code_every_evening(evening):
+    evening.party.open("en")
     evening.party.poll()
-    assert evening.site.last["party"]["id"] != first["id"]
+    first = evening.site.last["party"]
+    evening.now = datetime(2027, 1, 5, 20)
+    evening.restart().poll()
+    second = evening.site.last["party"]
+    assert second["open"] is True and evening.party.url
+    assert second["id"] != first["id"] and second["secret"] != first["secret"]
+    # Switched back, it stays in the Wi-Fi.
+    evening.party.close()
+    evening.party.poll()
+    evening.now = datetime(2027, 1, 6, 20)
+    evening.restart().poll()
+    assert evening.party.url is None and not evening.party.is_open()
+
+
+def test_nobody_loses_the_code_while_they_sing(evening):
+    evening.party.open("en")
+    evening.queue = {"playing": {"title": "x"}, "songs": []}
+    evening.party.poll()
+    first = evening.site.last["party"]["id"]
+    evening.now = datetime(2027, 1, 2, 6, 5)
+    evening.queue = {"playing": None, "songs": []}
+    evening.seconds = IDLE_SECONDS - 1
+    evening.party.poll()
+    assert evening.site.last["party"]["id"] == first
+    evening.seconds = IDLE_SECONDS
+    evening.party.poll()
+    assert evening.site.last["party"]["id"] != first
+
+
+def test_the_name_follows_the_evening(evening):
+    evening.party.open("en")
+    evening.party.poll()
+    before = evening.site.last["party"]
+    assert before["name"] == "Karaoke evening"
+    evening.name = "Silvester"
+    evening.party.poll()
+    assert evening.site.last["party"] == {**before, "name": "Silvester"}
+    evening.name = None
+    evening.party.poll()
+    assert evening.site.last["party"]["name"] == "Silvester"
 
 
 @pytest.mark.parametrize("text", ["{", "[]", '{"id": 5}'])
@@ -295,7 +342,6 @@ def test_what_happens_to_a_video_from_youtube(tmp_path):
 @pytest.fixture
 def karaoke():
     k = MagicMock()
-    k.play_history.get_current_session_name.return_value = "Birthday"
     with patch("pikaraoke.routes.evening.get_karaoke_instance", return_value=k):
         yield k
 
@@ -312,12 +358,20 @@ def test_only_hosts_switch(client, karaoke):
 
 
 def test_the_host_page_switches(client, karaoke):
-    with (
-        patch("pikaraoke.routes.evening.is_host", return_value=True),
-        patch("pikaraoke.routes.evening.event_tonight", return_value=None),
-    ):
+    with patch("pikaraoke.routes.evening.is_host", return_value=True):
         for way in ("internet", "new-code", "wifi", "nonsense"):
             assert client.post("/evening/guests", data={"way": way}).status_code == 302
-    karaoke.internet_party.open.assert_called_once_with("Birthday", "en")
+    karaoke.internet_party.open.assert_called_once_with("en")
     karaoke.internet_party.new_code.assert_called_once_with()
     karaoke.internet_party.close.assert_called_once_with()
+
+
+def test_guests_in_the_wifi_search_only_with_internet():
+    k = MagicMock()
+    k.song_requests.is_open.return_value = True
+    assert Karaoke.guests_may_search(k) is True
+    k.internet_party.url = None
+    assert Karaoke.guests_may_search(k) is False
+    k.internet_party.url = "https://site.example/party/x"
+    k.song_requests.is_open.return_value = False
+    assert Karaoke.guests_may_search(k) is False

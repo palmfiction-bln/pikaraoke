@@ -2647,11 +2647,11 @@ msgstr "WLAN"
 msgid "Internet"
 msgstr "Internet"
 
-msgid "Guests join the same Wi-Fi as this machine and scan the code."
-msgstr "Die Gäste gehen in dasselbe WLAN wie dieses Gerät und scannen den Code."
+msgid "Guests join the same Wi-Fi as this machine and scan the code. They pick from the songs that are here."
+msgstr "Die Gäste gehen in dasselbe WLAN wie dieses Gerät und scannen den Code. Sie können die Lieder einreihen, die schon da sind."
 
-msgid "Guests scan the code with mobile data, no Wi-Fi needed. They can queue songs, nothing else."
-msgstr "Die Gäste scannen den Code mit mobilen Daten, ganz ohne WLAN. Sie können Lieder einreihen, sonst nichts."
+msgid "Guests scan the code with mobile data, no Wi-Fi needed. They can queue songs, nothing else. This stays on for the next evenings, each with a new code."
+msgstr "Die Gäste scannen den Code mit mobilen Daten, ganz ohne WLAN. Sie können Lieder einreihen, sonst nichts. Das bleibt auch an den nächsten Abenden an, jedes Mal mit neuem Code."
 
 msgid "Guests who joined: %(count)s"
 msgstr "Gäste mit Namen: %(count)s"
@@ -2673,3 +2673,6 @@ msgstr "Neuer Code"
 
 msgid "For hosts, in the Wi-Fi:"
 msgstr "Für Hosts, im WLAN:"
+
+msgid "Without internet there are no new songs. Pick one from the charts or the songs."
+msgstr "Ohne Internet gibt es keine neuen Lieder. Such dir eins aus den Charts oder den Liedern aus."

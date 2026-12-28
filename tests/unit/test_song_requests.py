@@ -60,6 +60,7 @@ def karaoke(store):
     k = MagicMock(song_requests=store)
     k.marks.blocked.return_value = frozenset()
     k.db.get_paths_by_youtube_ids.return_value = {}
+    k.guests_may_search.side_effect = store.is_open
     return k
 
 

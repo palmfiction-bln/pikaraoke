@@ -24,6 +24,7 @@ from functools import partial
 from pathlib import Path
 
 import requests
+from flask_babel import _
 
 from pikaraoke.lib.play_history_manager import STALE_SESSION_HOURS
 
@@ -35,6 +36,8 @@ POLL_SECONDS = 4
 TIMEOUT_SECONDS = 10
 # How long the TV keeps the internet address while the website does not answer.
 OFFLINE_SECONDS = 45
+# In the morning an evening is over once nobody has sung for this long.
+IDLE_SECONDS = 60 * 60
 
 # For the host's page.
 OFF, CONNECTING, ONLINE, OFFLINE, REFUSED = "off", "connecting", "online", "offline", "refused"
@@ -97,11 +100,13 @@ class InternetParty:
         ask: Callable[[str, str, str], str | None] = lambda *_: "CLOSED",
         may_search: Callable[[], bool] = lambda: False,
         spawn: Callable[[Callable[[], None]], None] = _in_background,
+        get_name: Callable[[], str | None] = lambda: None,
     ) -> None:
         """`enqueue` takes singer and file name and returns why not, or None.
         `changed` is called when guests need another address. `search` looks for
         videos on YouTube (None: it failed), `ask` takes singer, YouTube id and
-        title and returns ASKED, why not, or None when the song is queued."""
+        title and returns ASKED, why not, or None when the song is queued.
+        `get_name` is the name of this evening, if it has one."""
         self._path = path
         self._get_queue = get_queue
         self._enqueue = enqueue
@@ -114,6 +119,7 @@ class InternetParty:
         self._ask = ask
         self._may_search = may_search
         self._spawn = spawn
+        self._get_name = get_name
         # One search at a time, whatever guests ask for.
         self._searching = threading.Lock()
         self._lock = threading.Lock()
@@ -123,6 +129,8 @@ class InternetParty:
         self._status = CONNECTING if self.is_open() else OFF
         self._guests = 0
         self._last_answer = clock()
+        # When somebody last sang or had a song in the queue.
+        self._last_song: float | None = None
         # The website has not heard yet that the party is closed.
         self._closing = False
         # Every wish is queued once, also when the website asks again because
@@ -160,25 +168,55 @@ class InternetParty:
         # An evening goes on after midnight.
         return (self._now() - timedelta(hours=STALE_SESSION_HOURS)).date().isoformat()
 
-    def open(self, name: str, language: str) -> None:
-        """Switch to "Internet". The code stays the same for the whole evening."""
+    def open(self, language: str) -> None:
+        """Switch to "Internet", until a host switches back. The code stays the same
+        for the whole evening; the next evening gets a new one."""
         with self._lock:
             party = self._party
             if party is None or party["evening"] != self._evening():
-                party = {
-                    "id": str(uuid.uuid4()),
-                    "secret": secrets.token_urlsafe(16),
-                    "name": name.strip()[:60].strip() or "Karaoke",
-                    "evening": self._evening(),
-                }
-                self._answers, self._unsent, self._guests = {}, [], 0
-                self._searches, self._found = set(), {}
+                party = self._new_party()
             self._party = {**party, "language": language, "open": True}
             self._status = CONNECTING
             self._last_answer = self._clock()
             self._closing = False
             self._save()
         self._wake.set()
+
+    def _new_party(self) -> dict:
+        self._answers, self._unsent, self._guests = {}, [], 0
+        self._searches, self._found = set(), {}
+        return {
+            "id": str(uuid.uuid4()),
+            "secret": secrets.token_urlsafe(16),
+            # MSG: Name of a party over the internet that has no other name.
+            "name": self._name() or _("Karaoke evening"),
+            "evening": self._evening(),
+        }
+
+    def _name(self) -> str:
+        return (self._get_name() or "").strip()[:60].strip()
+
+    def _keep_up(self) -> None:
+        """A new evening gets a new party, and a new name shows in the address."""
+        queue = self._get_queue()
+        if queue["playing"] or queue["songs"]:
+            self._last_song = self._clock()
+        party = self._party
+        if not self.is_open():
+            return
+        if party["evening"] == self._evening():
+            name = self._name() or party["name"]
+            if name != party["name"]:
+                with self._lock:
+                    if party is self._party:
+                        self._party = {**party, "name": name}
+                        self._save()
+            return
+        # Not under the feet of people who still sing at six in the morning.
+        if self._last_song is not None and self._clock() - self._last_song < IDLE_SECONDS:
+            return
+        self._set_url(None)
+        self.open(party["language"])
 
     def close(self) -> None:
         """Back to "WLAN"."""
@@ -221,8 +259,7 @@ class InternetParty:
 
     def poll(self) -> None:
         """One call: report, and queue the new wishes."""
-        if self.is_open() and self._party["evening"] != self._evening():
-            self.close()
+        self._keep_up()
         party = self._party
         if party is None or not (party["open"] or self._closing):
             return

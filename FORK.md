@@ -91,8 +91,11 @@ a **Charts** tab, a **host password**, **marking videos** and **song requests**.
   Without internet for 45 seconds the TV shows the Wi-Fi address until the website
   answers again. Guests can also search YouTube there, as long as the switch on the
   requests page allows it: this machine searches, and a chosen video waits for a host on
-  the requests page. "New code" shuts out everybody who does not scan it. The party ends when
-  the host switches back, at the latest at 6 in the morning. Kept in
+  the requests page. "New code" shuts out everybody who does not scan it. "Internet" stays on for
+  the next evenings, each with a new code, until a host switches back; in the morning the
+  code changes once nobody has sung for an hour. In the Wi-Fi guests see the YouTube
+  search only while the machine reaches the website; otherwise they pick from the songs
+  that are here. Kept in
   `~/.local/share/karaoke-sync/internet-party.json` (`PIKARAOKE_PARTY_FILE`).
 
 ## Files of the fork
