@@ -127,9 +127,9 @@
 	{% endif %}
 	<p class="mb-3">
 		{% if not online %}
-		{% trans %}Guests join the same Wi-Fi as this machine and scan the code.{% endtrans %}
+		{% trans %}Guests join the same Wi-Fi as this machine and scan the code. They pick from the songs that are here.{% endtrans %}
 		{% elif party.status == "online" %}
-		{% trans %}Guests scan the code with mobile data, no Wi-Fi needed. They can queue songs, nothing else.{% endtrans %}
+		{% trans %}Guests scan the code with mobile data, no Wi-Fi needed. They can queue songs, nothing else. This stays on for the next evenings, each with a new code.{% endtrans %}
 		{% trans count=party.guests %}Guests who joined: {{ count }}{% endtrans %}
 		{% elif party.status == "offline" %}
 		{% trans %}No internet right now. Until it is back, the code leads into the Wi-Fi.{% endtrans %}

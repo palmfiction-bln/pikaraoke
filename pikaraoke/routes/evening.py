@@ -9,8 +9,6 @@ from pikaraoke.lib.current_app import (
     get_site_name,
     is_host,
 )
-from pikaraoke.lib.evening_event import event_tonight
-from pikaraoke.lib.favorites import favorites_file
 from pikaraoke.lib.get_platform import is_linux, is_running_in_docker
 
 _ = flask_babel.gettext
@@ -50,13 +48,7 @@ def guests():
     k = get_karaoke_instance()
     way = request.form.get("way")
     if way == "internet" and k.internet_party.is_available():
-        name = (
-            event_tonight(favorites_file())
-            or k.play_history.get_current_session_name()
-            # MSG: Name of a party over the internet that has no other name.
-            or _("Karaoke evening")
-        )
-        k.internet_party.open(name, str(flask_babel.get_locale() or "en"))
+        k.internet_party.open(str(flask_babel.get_locale() or "en"))
     elif way == "wifi":
         k.internet_party.close()
     elif way == "new-code":

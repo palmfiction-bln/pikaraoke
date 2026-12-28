@@ -271,6 +271,7 @@ class Karaoke:
             search=self.search_for_website,
             ask=self.ask_for_video,
             may_search=self.song_requests.is_open,
+            get_name=self.name_of_the_evening,
         )
         self.generate_qr_code()
 
@@ -485,6 +486,15 @@ class Karaoke:
         for key, value in sorted(vars(self).items()):
             output += f"  {key}: {value}\n"
         logging.debug("\n\n" + output)
+
+    def name_of_the_evening(self) -> str | None:
+        """The event planned here for tonight, or the session's name."""
+        return event_tonight(favorites_file()) or self.play_history.get_current_session_name()
+
+    def guests_may_search(self) -> bool:
+        """Whether guests in the Wi-Fi see the YouTube search. Without internet there
+        is nothing to find, so only while they could come over the internet as well."""
+        return self.song_requests.is_open() and self.internet_party.url is not None
 
     @property
     def guest_url(self) -> str:
