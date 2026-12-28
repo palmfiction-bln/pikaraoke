@@ -5,7 +5,7 @@ from datetime import datetime
 
 import pytest
 
-from pikaraoke.lib.evening_event import event_tonight
+from pikaraoke.lib.evening_event import EventSettings, as_preference, event_tonight
 from pikaraoke.lib.events import EventSystem
 from pikaraoke.lib.karaoke_database import KaraokeDatabase
 from pikaraoke.lib.play_history_manager import STALE_SESSION_HOURS, PlayHistoryManager
@@ -85,6 +85,66 @@ class TestEventTonight:
         assert event_tonight(path) is None
         path.write_text("{", "utf-8")
         assert event_tonight(path) is None
+
+
+class TestEventSettings:
+    @pytest.fixture
+    def machine(self, write_events, tmp_path):
+        """What was set, in order; `plan` is the website, `now` the clock."""
+
+        class Machine:
+            done = []
+            now = datetime(2027, 1, 1, 20)
+            path = tmp_path / "favorites.json"
+
+            def plan(self, **settings):
+                write_events([{"name": "A", "date": "2027-01-01", "settings": settings}])
+
+            def look(self):
+                """A new object each time, as after a restart."""
+                self.done = []
+                EventSettings(
+                    tmp_path / "data" / "applied.json",
+                    lambda: self.path,
+                    lambda name, value: self.done.append((name, value)),
+                    lambda internet: self.done.append(("internet", internet)),
+                    lambda: self.now,
+                ).apply()
+                return self.done
+
+        return Machine()
+
+    def test_applied_once_on_the_evening(self, machine):
+        machine.plan(moderation=True, connection="INTERNET", score=False)
+        machine.now = datetime(2027, 1, 1, 5)
+        assert machine.look() == []
+        machine.now = datetime(2027, 1, 1, 18)
+        assert machine.look() == [
+            ("moderation", True),
+            ("internet", True),
+            ("disable_score", True),
+        ]
+        # What a host changes on the machine stays.
+        assert machine.look() == []
+
+    def test_only_what_changed_on_the_website_comes_again(self, machine):
+        machine.plan(moderation=True, songsPerPerson=2)
+        machine.look()
+        machine.plan(moderation=True, songsPerPerson=3, connection="WIFI")
+        assert machine.look() == [("limit_user_songs_by", 3), ("internet", False)]
+
+    def test_events_without_settings_change_nothing(self, machine, write_events):
+        for settings in (None, [], "x"):
+            write_events([{"name": "A", "date": "2027-01-01", "settings": settings}])
+            assert machine.look() == []
+
+    def test_odd_values_are_ignored(self, machine):
+        machine.plan(moderation="yes", songsPerPerson=True, connection="LAN", volume=1)
+        assert machine.look() == []
+        assert as_preference("songsPerPerson", 100) is None
+        assert as_preference("bgMusicVolume", -1) is None
+        assert as_preference("bgMusicVolume", 35) == ("bg_music_volume", 0.35)
+        assert as_preference("bgVideo", True) == ("disable_bg_video", False)
 
 
 class TestSessionName:

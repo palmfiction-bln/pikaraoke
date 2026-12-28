@@ -39,6 +39,18 @@ a **Charts** tab, a **host password**, **marking videos** and **song requests**.
   `HOST_PREFERENCES` in `routes/preferences.py`; these controls are no longer on the
   settings page, which is grouped by topic and for admins only.
 
+- **Hosts from the website**: a host signed in there taps "Party steuern" and arrives
+  here logged in as host, without a password (`/host-login/<code>`). The phone must be in
+  the same Wi-Fi, and the machine on "Internet": with its regular call it tells the
+  website its address there, and gets the SHA-256 of the code. A code works once and for
+  two minutes; the login ends with the evening or with a new host password.
+
+- **Settings of an event**: with the event of the evening the NUC sync also brings what a
+  host has planned on the website (Wi-Fi or internet, moderation, songs per person ...).
+  Applied once when the evening has come (`lib/evening_event.py`, `EventSettings`); what a
+  host changes here afterwards stays, unless the website's setting changes. Remembered in
+  `~/.local/share/karaoke-sync/event-settings.json` (`PIKARAOKE_EVENT_SETTINGS_FILE`).
+
 - **Event names**: hosts plan an evening on the website. The NUC sync writes the events
   planned on this machine into `favorites.json` (`events`: name and date). The first song
   of that evening starts a session with the event's name, or names the unnamed one that is

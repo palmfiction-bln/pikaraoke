@@ -1,5 +1,6 @@
 """Tests for guests over the internet (fork addition)."""
 
+import hashlib
 from datetime import datetime
 from functools import partial
 from unittest.mock import MagicMock, patch
@@ -10,6 +11,7 @@ import requests
 from pikaraoke.karaoke import Karaoke
 from pikaraoke.lib.internet_party import (
     IDLE_SECONDS,
+    LOGIN_SECONDS,
     OFFLINE_SECONDS,
     InternetParty,
     website,
@@ -79,6 +81,7 @@ class Evening:
             may_search=lambda: self.may_search,
             spawn=self.later.append,
             get_name=lambda: self.name,
+            get_control=lambda: "http://192.168.0.78:5555",
         )
         return self.party
 
@@ -375,3 +378,26 @@ def test_guests_in_the_wifi_search_only_with_internet():
     k.internet_party.url = "https://site.example/party/x"
     k.song_requests.is_open.return_value = False
     assert Karaoke.guests_may_search(k) is False
+
+
+def test_a_host_from_the_website_gets_in_once(evening):
+    evening.party.open("en")
+    code = "c" * 43
+    evening.site.more = {"logins": [hashlib.sha256(code.encode()).hexdigest(), 5]}
+    assert not evening.party.use_login(code)
+    evening.party.poll()
+    assert evening.site.last["control"] == "http://192.168.0.78:5555"
+    assert not evening.party.use_login("d" * 43)
+    assert evening.party.use_login(code) and not evening.party.use_login(code)
+    # The website sends it again until it is two minutes old.
+    evening.party.poll()
+    assert not evening.party.use_login(code)
+
+
+def test_the_code_of_a_host_runs_out(evening):
+    evening.party.open("en")
+    code = "c" * 43
+    evening.site.more = {"logins": [hashlib.sha256(code.encode()).hexdigest()]}
+    evening.party.poll()
+    evening.seconds = LOGIN_SECONDS
+    assert not evening.party.use_login(code)

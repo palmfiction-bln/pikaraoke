@@ -15,7 +15,7 @@ from qrcode.constants import ERROR_CORRECT_L, ERROR_CORRECT_M
 from qrcode.image.pure import PyPNGImage
 
 from pikaraoke.lib.download_manager import DownloadManager
-from pikaraoke.lib.evening_event import event_tonight
+from pikaraoke.lib.evening_event import EventSettings, event_tonight, settings_file
 from pikaraoke.lib.events import EventSystem
 from pikaraoke.lib.favorites import favorites_file, songs_with_paths
 from pikaraoke.lib.ffmpeg import (
@@ -275,6 +275,11 @@ class Karaoke:
             ask=self.ask_for_video,
             may_search=self.song_requests.is_open,
             get_name=self.name_of_the_evening,
+            get_control=self.control_url,
+        )
+        # What a host planned on the website; app.py starts it.
+        self.event_settings = EventSettings(
+            settings_file(), favorites_file, self.set_planned_preference, self.connect_guests
         )
         self.generate_qr_code()
 
@@ -493,6 +498,29 @@ class Karaoke:
     def name_of_the_evening(self) -> str | None:
         """The event planned here for tonight, or the session's name."""
         return event_tonight(favorites_file()) or self.play_history.get_current_session_name()
+
+    def control_url(self) -> str:
+        """Where hosts reach this machine in the Wi-Fi. Looked up each time: it may have
+        joined the network only after the start."""
+        if self.url_override is not None or self.prefer_hostname or self.url_base_path:
+            return self.url
+        return f"http://{get_ip(self.platform)}:{self.port}"
+
+    def set_planned_preference(self, preference: str, value: bool | int | float) -> None:
+        """Set a preference of the event, as if a host had done it here."""
+        self.preferences.set(preference, value)
+        if self.socketio:
+            changed = {"key": preference, "value": str(value)}
+            self.socketio.emit("preferences_update", changed, namespace="/")
+        self.update_now_playing_socket()
+
+    def connect_guests(self, internet: bool) -> None:
+        """Let guests come over the internet or the Wi-Fi, as planned for the event."""
+        party = self.internet_party
+        if not internet:
+            party.close()
+        elif party.is_available() and not party.is_open():
+            party.open(self.preferences.get("preferred_language") or "de_DE")
 
     def guests_may_search(self) -> bool:
         """Whether guests in the Wi-Fi see the YouTube search. Without internet there
