@@ -212,7 +212,8 @@ const updateBackgroundMediaState = (immediate = false) => {
     }
   } else {
     playBGMusic(false);
-    playBGVideo(false);
+    // While a host announces the next song: a picture, but no music.
+    playBGVideo(Boolean(nowPlaying.waiting_for_host && hasBgVideo));
   }
 };
 
@@ -236,7 +237,7 @@ const setupScreensaver = () => {
     setInterval(() => {
       let screensaver = document.getElementById('screensaver');
       let video = getVideoPlayer();
-      if (isMediaPlaying(video) || cursorVisible) {
+      if (isMediaPlaying(video) || cursorVisible || nowPlaying.waiting_for_host) {
         idleTime = 0;
       }
       if (idleTime >= screensaverTimeoutSeconds) {

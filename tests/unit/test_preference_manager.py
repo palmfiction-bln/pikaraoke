@@ -278,6 +278,7 @@ def test_preference_manager_defaults_exist():
         "disable_score",
         "limit_user_songs_by",
         "enable_fair_queue",
+        "moderation",
         "cdg_pixel_scaling",
         "avsync",
         "browse_results_per_page",

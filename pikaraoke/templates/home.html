@@ -39,6 +39,7 @@
 			$(".control-box").hide();
 		}
 
+		$("#start-next").toggle(Boolean(np.waiting_for_host)).removeClass("is-loading");
 		if (np.up_next) {
 			$("#up-next").html(`<p style="margin-bottom: 5px">${np.up_next}</p>
           <p class="has-text-success">
@@ -114,6 +115,11 @@
 		$("#pause-resume").click(function () {
 			$.post(window.pikaraokeConfig.basePath + "/pause");
 			togglePausePlayButton();
+		});
+
+		$("#start-next").click(function () {
+			$(this).addClass("is-loading");
+			$.post(window.pikaraokeConfig.basePath + "/start_next").always(loadNowPlaying);
 		});
 
 		$("#vol-up").click(function () {
@@ -272,6 +278,12 @@
 <hr />
 <h3>{# MSG: Title for the section displaying the next song to be played. #} {% trans %}Next Song{% endtrans %}</h3>
 <p id="up-next" class="has-text-warning"></p>
+{% if admin %}
+{# Fork addition: with moderation on, a host announces the singer and starts the song. #}
+<button type="button" id="start-next" class="button is-success is-medium is-fullwidth mt-4" style="display: none; max-width: 500px">
+	<i class="icon icon-play"></i>&nbsp;{% trans %}Start the next song{% endtrans %}
+</button>
+{% endif %}
 <hr />
 
 {% if admin %}

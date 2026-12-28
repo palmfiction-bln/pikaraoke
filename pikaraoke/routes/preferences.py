@@ -26,6 +26,7 @@ HOST_PREFERENCES = {
     "disable_score",
     "enable_fair_queue",
     "limit_user_songs_by",
+    "moderation",
 }
 
 preferences_bp = Blueprint("preferences", __name__)
@@ -49,6 +50,9 @@ def change_preferences(form):
         success, message = k.preferences.set(preference, val)
         if success:
             broadcast_event("preferences_update", {"key": preference, "value": val})
+            if preference == "moderation":
+                # The button that starts the next song comes or goes.
+                k.update_now_playing_socket()
             if preference in _SCORE_PHRASE_KEYS:
                 broadcast_event("score_phrases_update", _get_active_score_phrases(k))
         return jsonify([success, message])

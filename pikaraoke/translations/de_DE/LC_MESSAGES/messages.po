@@ -2676,3 +2676,9 @@ msgstr "Für Hosts, im WLAN:"
 
 msgid "Without internet there are no new songs. Pick one from the charts or the songs."
 msgstr "Ohne Internet gibt es keine neuen Lieder. Such dir eins aus den Charts oder den Liedern aus."
+
+msgid "Moderation: the next song waits until you start it"
+msgstr "Moderation: Das nächste Lied wartet, bis du es startest"
+
+msgid "Start the next song"
+msgstr "Nächstes Lied starten"

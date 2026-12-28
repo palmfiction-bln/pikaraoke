@@ -89,6 +89,9 @@ class Karaoke:
     qr_code_path: str | None = None
     base_path: str = os.path.dirname(__file__)
     loop_interval: int = 500  # in milliseconds
+
+    # Fork addition: with moderation on, the next song may start.
+    _start_next: bool = False
     default_logo_path: str = os.path.join(base_path, "static", "images", "logo.png")
     default_bg_music_path: str = os.path.join(base_path, "static", "music")
     default_bg_video_path: str = os.path.join(base_path, "static", "video", "night_sea.mp4")
@@ -691,6 +694,8 @@ class Karaoke:
             return
         # MSG: Message shown after the song is transposed, first is the semitones and then the song name
         self.log_and_send(_("Transposing by %s semitones: %s") % (semitones, now_playing))
+        # The same song goes on: nothing to announce.
+        self._start_next = self.playback_controller.is_playing
         self.playback_controller.skip(log_action=False, reason="transpose")
 
     def volume_change(self, vol_level: float) -> bool:
@@ -736,6 +741,23 @@ class Karaoke:
             logging.warning("Tried to restart, but no file is playing!")
             return False
 
+    @property
+    def waiting_for_host(self) -> bool:
+        """Whether the next song waits for a host to announce it (fork addition)."""
+        return bool(
+            self.preferences.get_or_default("moderation")
+            and not self._start_next
+            and self.queue_manager.queue
+            and not self.playback_controller.is_playing
+            and self.playback_controller.now_playing_filename is None
+        )
+
+    def start_next(self) -> None:
+        """The announcement is over: start the next song (fork addition)."""
+        if self.waiting_for_host:
+            self._start_next = True
+            self.update_now_playing_socket()
+
     def stop(self) -> None:
         """Stop the karaoke run loop."""
         self.sound_manager.stop()
@@ -772,6 +794,7 @@ class Karaoke:
             **playback_state,
             "up_next": next_song["title"] if next_song else None,
             "next_user": next_song["user"] if next_song else None,
+            "waiting_for_host": self.waiting_for_host,
             "volume": self.volume,
             # The splash screen never reloads, so the session name rides this
             # payload rather than being rendered once at page load.
@@ -829,7 +852,11 @@ class Karaoke:
                     self.reset_now_playing()
 
                 # Start next song from queue if not currently playing
-                if len(self.queue_manager.queue) > 0 and not self.playback_controller.is_playing:
+                if (
+                    len(self.queue_manager.queue) > 0
+                    and not self.playback_controller.is_playing
+                    and not self.waiting_for_host
+                ):
                     self.reset_now_playing()
                     # Splash delay between songs
                     splash_delay = self.preferences.get_or_default("splash_delay")
@@ -844,6 +871,7 @@ class Karaoke:
                         song = self.queue_manager.pop_next()
                         if song:
                             self.playback_controller.claim(song["file"])
+                        self._start_next = False
                     if not song:
                         continue
                     result = self.playback_controller.play_file(

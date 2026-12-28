@@ -1,5 +1,7 @@
 """What a host needs to run an evening without the admin (fork addition)."""
 
+import os
+
 import flask_babel
 from flask import Blueprint, jsonify, redirect, render_template, request, url_for
 
@@ -29,6 +31,9 @@ def evening():
         title=_("Evening and machine"),
         url=k.url,
         party=k.internet_party,
+        # Changes with the picture, so that browsers load it only then.
+        qr_version=os.stat(k.qr_code_path).st_mtime_ns,
+        moderation=k.preferences.get_or_default("moderation"),
         limit_user_songs_by=k.limit_user_songs_by,
         enable_fair_queue=k.enable_fair_queue,
         show_score=not k.disable_score,
