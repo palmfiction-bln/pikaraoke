@@ -263,6 +263,10 @@ class MockKaraoke:
     # Bind the real methods to our mock class
     keep_awake = Karaoke.keep_awake
     get_now_playing = Karaoke.get_now_playing
+    _start_next = False
+    waiting_for_host = Karaoke.waiting_for_host
+    start_next = Karaoke.start_next
+    handle_run_loop = Karaoke.handle_run_loop
     is_song_in_use = Karaoke.is_song_in_use
     rename_song = Karaoke.rename_song
     reset_now_playing = Karaoke.reset_now_playing

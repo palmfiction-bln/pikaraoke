@@ -47,6 +47,11 @@ a **Charts** tab, a **host password**, **marking videos** and **song requests**.
   by itself; one named after an event ends like an unnamed one, after 6 hours without a
   song.
 
+- **Moderation** (switch on "Evening and machine", off at first): no song starts by
+  itself. The TV shows who is next, with the background video but without music, and a
+  host starts the song with a button on the first page. Another key for the running song
+  needs no second tap.
+
 - The player controls (`/skip`, `/pause`, `/volume` ...) now refuse everyone but
   hosts and admins. Upstream only hides the buttons. Without an admin password
   everyone is an admin, as upstream.

@@ -73,7 +73,16 @@ def _login(client, password):
     return client
 
 
-CONTROLS = ["/skip", "/pause", "/restart", "/vol_up", "/vol_down", "/volume/0.5", "/transpose/1"]
+CONTROLS = [
+    "/skip",
+    "/start_next",
+    "/pause",
+    "/restart",
+    "/vol_up",
+    "/vol_down",
+    "/volume/0.5",
+    "/transpose/1",
+]
 MARKS = ["/mark/bad", "/mark/better"]
 
 

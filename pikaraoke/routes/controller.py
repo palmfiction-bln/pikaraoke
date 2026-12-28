@@ -80,6 +80,13 @@ def pause():
     return redirect(url_for("home.home"))
 
 
+@controller_bp.route("/start_next", methods=["POST"])
+def start_next():
+    """Start the next song after the announcement (fork addition)."""
+    get_karaoke_instance().start_next()
+    return redirect(url_for("home.home"))
+
+
 @controller_bp.route("/transpose/<semitones>", methods=["POST"])
 def transpose(semitones):
     """Transpose (pitch shift) the current song."""
